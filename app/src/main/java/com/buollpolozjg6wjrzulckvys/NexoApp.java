@@ -350,7 +350,8 @@ public class NexoApp {
         search.setSingleLine(true);
         search.setTextColor(COLOR_TEXT);
         search.setHintTextColor(COLOR_SUB);
-        search.setHint("ابحث عن محادثة أو شخص");
+        search.setHint("ابحث باسم المستخدم أو محادثة");
+        search.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showUserSearchDialog(); } });
         search.setCompoundDrawablePadding(10);
         search.setPadding(18, 8, 18, 8);
         search.setBackground(roundBg(COLOR_BAR, 28));
@@ -464,7 +465,7 @@ public class NexoApp {
         LinearLayout nav = new LinearLayout(act);
         nav.setGravity(Gravity.CENTER);
         nav.setBackgroundColor(COLOR_BAR);
-        String[] labels = {"الدردشات", "الحالات", "المجتمعات", "المكالمات", "ملفي"};
+        String[] labels = {"الدردشات", "الحالات", "المتجر", "المكالمات", "ملفي"};
         for (int i = 0; i < labels.length; i++) {
             final int index = i;
             TextView item = new TextView(act);
@@ -478,7 +479,7 @@ public class NexoApp {
                 @Override public void onClick(View v) {
                     if (index == 0) showWhatsAppHome();
                     else if (index == 1) showUpdatesScreen();
-                    else if (index == 2) showCommunitiesScreen();
+                    else if (index == 2) showStoreScreen();
                     else if (index == 3) showCallsScreen();
                     else showProfileScreen();
                 }
@@ -624,11 +625,12 @@ public class NexoApp {
             @Override public void onClick(View v) { showSettingsScreen(); }
         });
         root.addView(settings);
-        Button store = pageButton("المتجر");
-        store.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showStoreScreen(); }
-        });
+        Button store = pageButton("متجري وإعلاناتي");
+        store.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showMyStoreScreen(); } });
         root.addView(store);
+        Button discover = pageButton("استكشاف المتجر");
+        discover.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showStoreScreen(); } });
+        root.addView(discover);
         addBack(root);
         act.setContentView(root);
     }
@@ -1227,13 +1229,15 @@ public class NexoApp {
     private void showAttachDialogAuthorized(final String chatId) {
         new AlertDialog.Builder(act)
                 .setTitle("إرسال مرفق")
-                .setItems(new String[]{"صورة", "فيديو", "مستند", "ملصق"}, new DialogInterface.OnClickListener() {
+                .setItems(new String[]{"صورة", "فيديو", "ملف صوتي", "مستند", "ملصق"}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
-                        if (which < 3) {
+                        if (which < 4) {
                             pendingMediaChatId = chatId;
-                            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                            i.addCategory(Intent.CATEGORY_OPENABLE);
                             if (which == 0) i.setType("image/*");
                             else if (which == 1) i.setType("video/*");
+                            else if (which == 2) i.setType("audio/*");
                             else i.setType("*/*");
                             act.startActivityForResult(i, 6001);
                         } else {
