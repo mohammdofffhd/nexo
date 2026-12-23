@@ -679,8 +679,7 @@ public class NexoApp {
                         Toast.makeText(act, "جارٍ تحديث كلمة المرور...", Toast.LENGTH_SHORT).show();
                         new Thread(new Runnable() {
                             @Override public void run() {
-                                final String response = authRequest("accounts:update",
-                                        final String response = authRequest("accounts:update", "{\"idToken\":\"" + jsonEscape(token) + "\",\"password\":\"" + jsonEscape(next) + "\",\"returnSecureToken\":true}");
+                                final String response = authRequest("accounts:update", "{\"idToken\":\"" + jsonEscape(token) + "\",\"password\":\"" + jsonEscape(next) + "\",\"returnSecureToken\":true}");
                                 ui.post(new Runnable() {
                                     @Override public void run() {
                                         try {
