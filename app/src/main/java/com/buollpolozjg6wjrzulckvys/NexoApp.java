@@ -702,33 +702,28 @@ public class NexoApp {
     }
 
     private void showProfileScreen() {
-        LinearLayout root = pageRoot("ملفي الشخصي", "حسابك على Nexo");
-        LinearLayout hero = new LinearLayout(act);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER);
-        hero.setPadding(18, 20, 18, 20);
-        hero.setBackground(roundBg(COLOR_BAR, 24));
-        ImageView avatar = new ImageView(act);
-        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        avatar.setBackground(roundBg(COLOR_PURPLE_DARK, 100));
-        avatar.setClipToOutline(true);
-        if (!currentAvatarBase64.isEmpty()) {
-            try { byte[] data=Base64.decode(currentAvatarBase64,Base64.DEFAULT); avatar.setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.length)); }
-            catch(Exception ignored) { }
-        } else {
-            android.graphics.drawable.GradientDrawable bg=roundBg(COLOR_PURPLE_DARK,100);
-            avatar.setBackground(bg);
-        }
-        hero.addView(avatar,new LinearLayout.LayoutParams(112,112));
-        TextView name=pageText(currentName); name.setTextSize(22); name.setTypeface(null,Typeface.BOLD); name.setGravity(Gravity.CENTER); hero.addView(name);
-        TextView username=pageText("@"+currentPhone); username.setTextColor(COLOR_PURPLE_LIGHT); username.setGravity(Gravity.CENTER); hero.addView(username);
-        TextView bio=pageText(currentBio.isEmpty()?"أضف نبذة عنك":currentBio); bio.setGravity(Gravity.CENTER); hero.addView(bio);
-        root.addView(hero);
-        Button edit=pageButton("✎  تعديل الملف الشخصي"); edit.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showEditProfileDialog();}}); root.addView(edit);
-        Button myStore=pageButton("متجري الخاص  ·  @"+currentPhone); myStore.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showMyStoreScreen();}}); root.addView(myStore);
-        Button share=pageButton("مشاركة رابط متجري"); share.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){shareText("متجر @"+currentPhone+" على Nexo","nexo://store/"+currentPhone);}}); root.addView(share);
-        Button settings=pageButton("الإعدادات والخصوصية"); settings.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showSettingsScreen();}}); root.addView(settings);
-        addBack(root); act.setContentView(root);
+        final LinearLayout root=pageRoot("ملفي الشخصي","حسابك على Nexo");
+        ScrollView scroll=new ScrollView(act);
+        LinearLayout content=new LinearLayout(act); content.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout hero=new LinearLayout(act); hero.setOrientation(LinearLayout.VERTICAL); hero.setGravity(Gravity.CENTER);
+        hero.setPadding(dp(20),dp(24),dp(20),dp(24)); hero.setBackground(roundBg(COLOR_BAR,26));
+        ImageView avatar=new ImageView(act); avatar.setScaleType(ImageView.ScaleType.CENTER_CROP); avatar.setBackground(roundBg(COLOR_PURPLE_DARK,100)); avatar.setClipToOutline(true);
+        if(!currentAvatarBase64.isEmpty()){try{byte[] data=Base64.decode(currentAvatarBase64,Base64.DEFAULT);avatar.setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.length));}catch(Exception ignored){}}
+        hero.addView(avatar,new LinearLayout.LayoutParams(dp(112),dp(112)));
+        TextView name=pageText(currentName); name.setTextSize(23); name.setTypeface(null,Typeface.BOLD); name.setGravity(Gravity.CENTER); hero.addView(name);
+        TextView username=pageText("@"+currentPhone); username.setTextColor(COLOR_PURPLE_LIGHT); username.setTextSize(16); username.setGravity(Gravity.CENTER); hero.addView(username);
+        TextView bio=pageText(currentBio.isEmpty()?"أضف نبذة عنك":currentBio); bio.setGravity(Gravity.CENTER); bio.setTextSize(15); hero.addView(bio);
+        content.addView(hero);
+        Button edit=pageButton("✎  تعديل الملف الشخصي"); edit.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showEditProfileDialog();}}); content.addView(edit);
+        LinearLayout store=new LinearLayout(act); store.setOrientation(LinearLayout.VERTICAL); store.setPadding(dp(16),dp(14),dp(16),dp(14)); store.setBackground(roundBg(COLOR_BAR,22));
+        TextView st=pageText("متجري على Nexo"); st.setTextSize(18); st.setTypeface(null,Typeface.BOLD); store.addView(st);
+        TextView link=pageText("nexo://store/"+currentPhone); link.setTextColor(COLOR_PURPLE_LIGHT); store.addView(link);
+        final TextView count=pageText("جارٍ تحميل منتجات متجرك..."); store.addView(count);
+        dbGet("storeListings",new Callback(){@Override public void done(String raw){int total=0;try{if(raw!=null&&!raw.equals("null")&&!isDbError(raw)){JSONObject all=new JSONObject(raw);Iterator<String> it=all.keys();while(it.hasNext()){JSONObject p=all.optJSONObject(it.next());if(p!=null&&currentPhone.equals(p.optString("seller")))total++;}}count.setText("عدد المنتجات والخدمات: "+total);}catch(Exception e){count.setText("تعذر تحميل عدد المنتجات");}}});
+        Button open=pageButton("فتح وإدارة متجري"); open.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showMyStoreScreen();}}); store.addView(open);
+        Button share=pageButton("مشاركة المتجر"); share.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){shareText("متجر @"+currentPhone+" على Nexo","nexo://store/"+currentPhone);}}); store.addView(share); content.addView(store);
+        Button settings=pageButton("الإعدادات والخصوصية"); settings.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showSettingsScreen();}}); content.addView(settings);
+        scroll.addView(content); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); addBack(root); act.setContentView(root);
     }
 
     private void shareText(String title, String value) {
@@ -1235,7 +1230,9 @@ public class NexoApp {
 
         LinearLayout top = new LinearLayout(act);
         top.setBackgroundColor(COLOR_BAR);
-        top.setPadding(25, 25, 25, 25);
+        top.setMinimumHeight(dp(64));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(12), dp(16), dp(12));
         TextView tvTitle = new TextView(act);
         tvTitle.setText(titleStr);
         tvTitle.setTextColor(COLOR_TEXT);
@@ -1269,13 +1266,18 @@ public class NexoApp {
         final List<String> msgs = new ArrayList<>();
         final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, msgs) {
             @Override public View getView(int position, View convertView, ViewGroup parent) {
-                TextView tv = new TextView(act);
                 String row = msgs.get(position);
+                boolean mine = row.startsWith(currentName + " (" + currentPhone + "):");
+                LinearLayout line = new LinearLayout(act);
+                line.setGravity(mine ? Gravity.RIGHT : Gravity.LEFT);
+                line.setPadding(dp(8), dp(4), dp(8), dp(4));
+                TextView tv = new TextView(act);
                 tv.setText(row.startsWith("VOICE:") ? "🎙️ رسالة صوتية — اضغط للتشغيل" : row);
-                tv.setTextColor(COLOR_TEXT);
-                tv.setPadding(25, 15, 25, 15);
-                tv.setBackground(roundBg(COLOR_BAR, 30));
-                return tv;
+                tv.setTextColor(COLOR_TEXT); tv.setTextSize(16);
+                tv.setPadding(dp(14),dp(11),dp(14),dp(11));
+                tv.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.82f));
+                tv.setBackground(roundBg(mine ? 0xFF34204F : COLOR_BAR, 20));
+                line.addView(tv,new LinearLayout.LayoutParams(-2,-2)); return line;
             }
         };
         lv.setAdapter(ad);
@@ -1285,14 +1287,14 @@ public class NexoApp {
         LinearLayout bottom = new LinearLayout(act);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setBackgroundColor(COLOR_BAR);
-        bottom.setPadding(20, 15, 20, 15);
+        bottom.setPadding(dp(10), dp(9), dp(10), dp(9));
 
         final EditText msg = new EditText(act);
-        msg.setHint("اكتب رسالة...");
+        msg.setHint("اكتب رسالة..."); msg.setTextSize(16); msg.setMinHeight(dp(48));
         msg.setHintTextColor(COLOR_SUB);
         msg.setTextColor(COLOR_TEXT);
         msg.setBackground(roundBg(0xFF2A3942, 60));
-        msg.setPadding(25, 15, 25, 15);
+        msg.setPadding(dp(18), dp(12), dp(18), dp(12));
         msg.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         bottom.addView(msg);
 
