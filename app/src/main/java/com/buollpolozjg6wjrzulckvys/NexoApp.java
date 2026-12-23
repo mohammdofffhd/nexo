@@ -1678,6 +1678,46 @@ public class NexoApp {
     }
 
 
+    private void openStorePrivateChat(final String sellerPhone, final String product) {
+        final String buyer = currentPhone.trim();
+        final String id = "store_" + (buyer.compareTo(sellerPhone) < 0 ? enc(buyer) + "_" + enc(sellerPhone) : enc(sellerPhone) + "_" + enc(buyer));
+        try {
+            JSONObject chat = new JSONObject();
+            chat.put("type", "private");
+            chat.put("title", "طلب متجر Nexo - " + product);
+            chat.put("createdBy", buyer);
+            chat.put("buyer", buyer);
+            chat.put("seller", sellerPhone);
+            chat.put("product", product);
+            chat.put("createdAt", System.currentTimeMillis());
+            dbPut("chats/" + id, chat.toString(), new Callback() {
+                @Override public void done(String r) {
+                    dbPut("members/" + id + "/" + enc(buyer), "true", new Callback() {
+                        @Override public void done(String rr) {
+                            dbPut("members/" + id + "/" + enc(sellerPhone), "true", new Callback() {
+                                @Override public void done(String rrr) {
+                                    try {
+                                        JSONObject first = new JSONObject();
+                                        first.put("sender", currentName + " (" + buyer + ")");
+                                        first.put("text", "مرحباً، أنا مهتم بمنتج: " + product + " من متجر Nexo. هل المنتج متوفر؟");
+                                        first.put("time", System.currentTimeMillis());
+                                        dbPost("messages/" + id, first.toString(), new Callback() {
+                                            @Override public void done(String ignored) { showChatRoom(id, "البائع - " + product); }
+                                        });
+                                    } catch (Exception ignored) { showChatRoom(id, "البائع - " + product); }
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        } catch (Exception e) {
+            Toast.makeText(act, "تعذر إنشاء محادثة البائع", Toast.LENGTH_LONG).show();
+        }
+    }
+
+
+
     private void showMyStoreScreen() {
         final LinearLayout root=pageRoot("متجري","واجهة متجرك العامة · @"+currentPhone);
         TextView link=pageText("رابط متجرك: nexo://store/"+currentPhone); link.setTextColor(COLOR_PURPLE_LIGHT); root.addView(link);
