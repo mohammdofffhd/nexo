@@ -422,191 +422,94 @@ public class NexoApp {
         final LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(COLOR_BG);
-
         LinearLayout top = new LinearLayout(act);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(22, 14, 18, 14);
+        top.setPadding(dp(18), dp(12), dp(18), dp(12));
         top.setBackgroundColor(COLOR_BAR);
-        TextView title = new TextView(act);
-        title.setText("Nexo");
-        title.setTextColor(COLOR_TEXT);
-        title.setTextSize(25);
-        title.setTypeface(null, Typeface.BOLD);
-        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView market = new TextView(act);
-        market.setText("المتجر");
-        market.setTextColor(COLOR_GREEN);
-        market.setTextSize(14);
-        market.setPadding(14, 10, 14, 10);
-        market.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showStoreScreen(); }
-        });
-        top.addView(market);
-
-        TextView menu = new TextView(act);
-        menu.setText("⋮");
-        menu.setTextColor(COLOR_TEXT);
-        menu.setTextSize(25);
-        menu.setPadding(14, 4, 4, 4);
-        menu.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showMainMenu(v); }
-        });
-        top.addView(menu);
+        TextView brand = new TextView(act);
+        brand.setText("NEXO");
+        brand.setTextColor(COLOR_PURPLE_LIGHT);
+        brand.setTextSize(24);
+        brand.setTypeface(null, Typeface.BOLD);
+        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView profile = new TextView(act);
+        profile.setText("ملفي");
+        profile.setTextColor(COLOR_TEXT);
+        profile.setTextSize(15);
+        profile.setPadding(dp(12), dp(10), dp(8), dp(10));
+        profile.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showProfileScreen();}});
+        top.addView(profile);
         root.addView(top);
 
-        TextView section = new TextView(act);
-        section.setText("الدردشات");
-        section.setTextColor(COLOR_TEXT);
-        section.setTextSize(21);
-        section.setTypeface(null, Typeface.BOLD);
-        section.setPadding(22, 22, 22, 8);
-        root.addView(section);
+        LinearLayout intro = new LinearLayout(act);
+        intro.setOrientation(LinearLayout.VERTICAL);
+        intro.setPadding(dp(18), dp(14), dp(18), dp(8));
+        TextView heading = pageText("اكتشف ما يُعرض للبيع");
+        heading.setTextSize(21); heading.setTypeface(null, Typeface.BOLD);
+        intro.addView(heading);
+        TextView hint = pageText("تصفّح الإعلانات وتواصل مع البائع مباشرة.");
+        hint.setTextColor(COLOR_SUB); intro.addView(hint);
+        Button create = pageButton("＋ أضف إعلانك");
+        create.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreListingEditor(null,null);}});
+        intro.addView(create);
+        root.addView(intro);
 
-        EditText search = new EditText(act);
-        search.setSingleLine(true);
-        search.setTextColor(COLOR_TEXT);
-        search.setHintTextColor(COLOR_SUB);
-        search.setHint("ابحث باسم المستخدم أو محادثة");
-        search.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showUserSearchDialog(); } });
-        search.setCompoundDrawablePadding(10);
-        search.setPadding(18, 8, 18, 8);
-        search.setBackground(roundBg(COLOR_BAR, 28));
-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
-        searchLp.setMargins(18, 4, 18, 12);
-        root.addView(search, searchLp);
-
-        TextView storiesTitle = new TextView(act);
-        storiesTitle.setText("الحالات");
-        storiesTitle.setTextColor(COLOR_TEXT);
-        storiesTitle.setTextSize(16);
-        storiesTitle.setTypeface(null, Typeface.BOLD);
-        storiesTitle.setPadding(22, 6, 22, 8);
-        root.addView(storiesTitle);
-
-        LinearLayout stories = new LinearLayout(act);
-        stories.setOrientation(LinearLayout.HORIZONTAL);
-        stories.setPadding(14, 4, 14, 12);
-        TextView addStory = new TextView(act);
-        addStory.setText("＋\nحالتي");
-        addStory.setGravity(Gravity.CENTER);
-        addStory.setTextColor(COLOR_GREEN);
-        addStory.setTextSize(13);
-        addStory.setBackground(roundBg(COLOR_BAR, 18));
-        stories.addView(addStory, new LinearLayout.LayoutParams(78, 78));
-        addStory.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showUpdatesScreen(); }
-        });
-        TextView hintStory = new TextView(act);
-        hintStory.setText("شارك صورة أو نصًا مع جهات اتصالك");
-        hintStory.setTextColor(COLOR_SUB);
-        hintStory.setTextSize(12);
-        hintStory.setGravity(Gravity.CENTER_VERTICAL);
-        hintStory.setPadding(14, 0, 8, 0);
-        stories.addView(hintStory, new LinearLayout.LayoutParams(-2, 78));
-        root.addView(stories);
-
-        View line = new View(act);
-        line.setBackgroundColor(0xFF26343D);
-        root.addView(line, new LinearLayout.LayoutParams(-1, 1));
-
-        final ListView lv = new ListView(act);
-        lv.setBackgroundColor(COLOR_BG);
-        lv.setDivider(null);
-        lv.setDividerHeight(0);
-        final List<String> ids = new ArrayList<>();
-        final List<String> names = new ArrayList<>();
-        final ArrayAdapter<String> adapter = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, names) {
-            @Override public View getView(int position, View convertView, ViewGroup parent) {
-                LinearLayout row = new LinearLayout(act);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(18, 13, 18, 13);
-                TextView avatar = new TextView(act);
-                String n = names.get(position);
-                avatar.setText(n.isEmpty() ? "N" : n.substring(0, 1).toUpperCase());
-                avatar.setTextColor(Color.WHITE);
-                avatar.setTextSize(20);
-                avatar.setTypeface(null, Typeface.BOLD);
-                avatar.setGravity(Gravity.CENTER);
-                avatar.setBackground(roundBg(0xFF176B60, 100));
-                row.addView(avatar, new LinearLayout.LayoutParams(54, 54));
-                LinearLayout details = new LinearLayout(act);
-                details.setOrientation(LinearLayout.VERTICAL);
-                details.setPadding(14, 0, 0, 0);
-                details.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-                TextView name = new TextView(act);
-                name.setText(n);
-                name.setTextColor(COLOR_TEXT);
-                name.setTextSize(16);
-                name.setTypeface(null, Typeface.BOLD);
-                details.addView(name);
-                TextView preview = new TextView(act);
-                preview.setText("اضغط لفتح المحادثة");
-                preview.setTextColor(COLOR_SUB);
-                preview.setTextSize(13);
-                details.addView(preview);
-                row.addView(details);
-                TextView time = new TextView(act);
-                time.setText(" ");
-                time.setTextColor(COLOR_SUB);
-                row.addView(time);
-                return row;
-            }
-        };
-        lv.setAdapter(adapter);
-        root.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
-        loadChats(ids, names, adapter);
-        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long rowId) {
-                if (pos >= 0 && pos < ids.size()) showChatRoom(ids.get(pos), names.get(pos));
-            }
-        });
-        lv.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
-            @Override public boolean onItemLongClick(AdapterView<?> p, View v, final int pos, long rowId) {
-                if (pos < 0 || pos >= ids.size()) return true;
-                final String chatId = ids.get(pos);
-                new AlertDialog.Builder(act).setTitle("خيارات المحادثة")
-                    .setItems(new String[]{"قفل المحادثة", "أرشفة المحادثة"}, new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int which) {
-                            if (which == 0) promptLockChat(chatId);
-                            else dbPut("archived/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
-                                @Override public void done(String r) { showWhatsAppHome(); }
-                            });
-                        }
-                    }).show();
-                return true;
-            }
-        });
+        ScrollView scroll = new ScrollView(act);
+        final LinearLayout feed = new LinearLayout(act);
+        feed.setOrientation(LinearLayout.VERTICAL);
+        feed.setPadding(dp(14), dp(4), dp(14), dp(12));
+        scroll.addView(feed);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        loadMarketplaceFeed(feed);
 
         LinearLayout nav = new LinearLayout(act);
         nav.setGravity(Gravity.CENTER);
         nav.setBackgroundColor(COLOR_BAR);
-        String[] labels = {"الدردشات", "الحالات", "المتجر", "المكالمات", "ملفي"};
-        for (int i = 0; i < labels.length; i++) {
-            final int index = i;
-            TextView item = new TextView(act);
-            item.setText(labels[i]);
-            item.setTextSize(11);
-            item.setGravity(Gravity.CENTER);
-            item.setTextColor(i == 0 ? COLOR_GREEN : COLOR_SUB);
-            item.setPadding(2, 14, 2, 14);
-            nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
-            item.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (index == 0) showWhatsAppHome();
-                    else if (index == 1) showUpdatesScreen();
-                    else if (index == 2) showStoreScreen();
-                    else if (index == 3) showCallsScreen();
-                    else showProfileScreen();
-                }
-            });
+        String[] labels={"الرئيسية","＋ إعلان","ملفي"};
+        for(int i=0;i<labels.length;i++){
+            final int index=i;
+            TextView item=new TextView(act);item.setText(labels[i]);item.setTextSize(14);
+            item.setGravity(Gravity.CENTER);item.setTextColor(i==0?COLOR_PURPLE_LIGHT:COLOR_SUB);
+            item.setPadding(dp(8),dp(14),dp(8),dp(14));
+            nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+            item.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
+                if(index==0)showWhatsAppHome();else if(index==1)showStoreListingEditor(null,null);else showProfileScreen();
+            }});
         }
         root.addView(nav);
         act.setContentView(root);
     }
 
-    private void showUpdatesScreen() {
+    private void loadMarketplaceFeed(final LinearLayout feed) {
+        dbGet("storeListings",new Callback(){@Override public void done(String raw){
+            feed.removeAllViews();
+            try {
+                if(raw!=null && !"null".equals(raw) && !isDbError(raw)){
+                    JSONObject all=new JSONObject(raw);
+                    final ArrayList<JSONObject> posts=new ArrayList<>();
+                    Iterator<String> it=all.keys();
+                    while(it.hasNext()){JSONObject item=all.optJSONObject(it.next());if(item!=null)posts.add(item);}
+                    java.util.Collections.sort(posts,new java.util.Comparator<JSONObject>(){@Override public int compare(JSONObject a,JSONObject b){return Long.compare(b.optLong("createdAt"),a.optLong("createdAt"));}});
+                    for(final JSONObject post:posts){
+                        LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);
+                        card.setPadding(dp(16),dp(12),dp(16),dp(12));card.setBackground(roundBg(COLOR_BAR,20));
+                        TextView who=pageText(post.optString("sellerName",post.optString("seller","مستخدم"))+"  ·  @"+post.optString("seller",""));
+                        who.setTextColor(COLOR_PURPLE_LIGHT);who.setTextSize(13);
+                        TextView title=pageText(post.optString("title","إعلان"));title.setTextSize(19);title.setTypeface(null,Typeface.BOLD);
+                        TextView price=pageText(post.optString("price","السعر عند التواصل"));price.setTextColor(0xFF75D6A3);price.setTextSize(16);
+                        TextView desc=pageText(post.optString("description",""));desc.setTextSize(15);
+                        card.addView(who);card.addView(title);card.addView(price);card.addView(desc);
+                        Button contact=pageButton("تواصل مع البائع");
+                        final String wa=post.optString("whatsapp",""),tg=post.optString("telegram","");
+                        contact.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreProductContact(post.optString("seller"),post.optString("title","الإعلان"),wa,tg);}});
+                        card.addView(contact);
+                        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);feed.addView(card,lp);
+                    }
+                }
+            }catch(Exception e){feed.addView(pageText("تعذر تحميل الإعلانات."));}
+            if(feed.getChildCount()==0)feed.addView(pageText("لا توجد إعلانات بعد. كن أول من ينشر إعلانًا!"));
+        }});
+    }    private void showUpdatesScreen() {
         LinearLayout root=pageRoot("الحالات","شارك نصًا أو صورة أو فيديو يختفي بعد 24 ساعة");
         Button textStatus=pageButton("＋ حالة نصية");
         textStatus.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
@@ -1642,14 +1545,7 @@ public class NexoApp {
         });
     }
 
-    private void showStoreScreen() {
-        final LinearLayout root=pageRoot("متاجر Nexo","اكتشف منتجات وخدمات المستخدمين");
-        final LinearLayout list=new LinearLayout(act);list.setOrientation(LinearLayout.VERTICAL);root.addView(list);
-        dbGet("storeListings",new Callback(){@Override public void done(String res){list.removeAllViews();try{if(res!=null&&!"null".equals(res)){JSONObject all=new JSONObject(res);Iterator<String>it=all.keys();while(it.hasNext()){JSONObject item=all.optJSONObject(it.next());if(item==null)continue;final String seller=item.optString("seller");LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(16,12,16,12);card.setBackground(roundBg(COLOR_BAR,18));TextView title=pageText(item.optString("title","منتج"));title.setTypeface(null,Typeface.BOLD);TextView price=pageText("السعر: "+item.optString("price","غير محدد"));price.setTextColor(COLOR_PURPLE_LIGHT);TextView who=pageText("المتجر: @"+seller+" · "+item.optString("sellerName",""));TextView desc=pageText(item.optString("description",""));card.addView(title);card.addView(price);card.addView(who);card.addView(desc);card.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStorefront(seller);}});list.addView(card,new LinearLayout.LayoutParams(-1,-2));}}}catch(Exception ignored){}if(list.getChildCount()==0)list.addView(pageText("لا توجد منتجات منشورة بعد."));}});
-        Button mine=pageButton("افتح متجري");mine.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showMyStoreScreen();}});root.addView(mine);addBack(root);act.setContentView(root);
-    }
-
-    private void showStorefront(final String seller) {
+    private void showStoreScreen() { showWhatsAppHome(); }    private void showStorefront(final String seller) {
         final LinearLayout root=pageRoot("متجر @"+seller,"منتجات وخدمات هذا المستخدم على Nexo");
         Button share=pageButton("مشاركة هذا المتجر");share.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){shareText("متجر @"+seller+" على Nexo","nexo://store/"+seller);}});root.addView(share);
         final LinearLayout list=new LinearLayout(act);list.setOrientation(LinearLayout.VERTICAL);root.addView(list);
@@ -1658,14 +1554,23 @@ public class NexoApp {
     }
 
     private void showStoreProductContact(final String seller,final String product,final String whatsapp,final String telegram) {
-        final String[] choices={"مراسلة داخل Nexo","التواصل عبر واتساب","التواصل عبر تيليجرام"};
-        new AlertDialog.Builder(act).setTitle(product).setItems(choices,new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int which){
-            if(which==0)openUserConversation(seller,seller);
-            else if(which==1){if(whatsapp.isEmpty()){Toast.makeText(act,"البائع لم يضف رقم واتساب",Toast.LENGTH_SHORT).show();return;}try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+whatsapp.replace("+","").replace(" ","")));act.startActivity(i);}catch(Exception e){Toast.makeText(act,"تعذر فتح واتساب",Toast.LENGTH_SHORT).show();}}
-            else {if(telegram.isEmpty()){Toast.makeText(act,"البائع لم يضف تيليجرام",Toast.LENGTH_SHORT).show();return;}try{act.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/"+telegram.replace("@",""))));}catch(Exception e){Toast.makeText(act,"تعذر فتح تيليجرام",Toast.LENGTH_SHORT).show();}}
-        }}).show();
+        boolean hasWa=whatsapp!=null&&!whatsapp.trim().isEmpty();
+        boolean hasTg=telegram!=null&&!telegram.trim().isEmpty();
+        if(!hasWa&&!hasTg){Toast.makeText(act,"البائع لم يضف وسيلة تواصل",Toast.LENGTH_SHORT).show();return;}
+        if(hasWa&&!hasTg){openSellerWhatsApp(whatsapp);return;}
+        if(hasTg&&!hasWa){openSellerTelegram(telegram);return;}
+        new AlertDialog.Builder(act).setTitle("التواصل مع البائع").setItems(new String[]{"واتساب","تيليجرام"},new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int which){if(which==0)openSellerWhatsApp(whatsapp);else openSellerTelegram(telegram);}}).show();
     }
-    private void showUserSearchDialog() {
+
+    private void openSellerWhatsApp(String number) {
+        try {String clean=number.replace("+","").replace(" ","").replace("-","");act.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+clean)));}
+        catch(Exception e){Toast.makeText(act,"تعذر فتح واتساب",Toast.LENGTH_SHORT).show();}
+    }
+
+    private void openSellerTelegram(String account) {
+        try {String clean=account.trim();String url=clean.startsWith("http")?clean:"https://t.me/"+clean.replace("@","");act.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+        catch(Exception e){Toast.makeText(act,"تعذر فتح تيليجرام",Toast.LENGTH_SHORT).show();}
+    }    private void showUserSearchDialog() {
         final LinearLayout root=pageRoot("استكشاف","ابحث عن الأشخاص على Nexo");
         final EditText query=new EditText(act);
         query.setSingleLine(true);query.setHint("ابحث باسم المستخدم  @username");query.setTextColor(COLOR_TEXT);query.setHintTextColor(COLOR_SUB);query.setPadding(22,16,22,16);query.setBackground(roundBg(COLOR_BAR,22));
@@ -1880,32 +1785,34 @@ public class NexoApp {
     }
 
     private void showStoreListingEditor(final String key,final JSONObject existing) {
-        LinearLayout form=new LinearLayout(act); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(18,8,18,8);
-        final EditText title=new EditText(act); title.setHint("اسم المنتج أو الخدمة");
-        final EditText desc=new EditText(act); desc.setHint("الوصف والتفاصيل");
-        final EditText price=new EditText(act); price.setHint("السعر والعملة");
-        if(existing!=null){title.setText(existing.optString("title",""));desc.setText(existing.optString("description",""));price.setText(existing.optString("price",""));}
-        form.addView(title);form.addView(desc);form.addView(price);
-        new AlertDialog.Builder(act).setTitle(existing==null?"إضافة منتج أو خدمة":"تعديل المنتج").setView(form)
-            .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
-                String t=title.getText().toString().trim(),de=desc.getText().toString().trim(),p=price.getText().toString().trim();
-                if(t.isEmpty()||de.isEmpty()||p.isEmpty()){Toast.makeText(act,"أكمل الاسم والوصف والسعر",Toast.LENGTH_SHORT).show();return;}
+        LinearLayout form=new LinearLayout(act); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(8),dp(18),dp(8));
+        final EditText title=new EditText(act);title.setHint("ماذا تعرض للبيع؟");
+        final EditText desc=new EditText(act);desc.setHint("اكتب وصفًا وتفاصيل الإعلان");desc.setMinLines(2);
+        final EditText price=new EditText(act);price.setHint("السعر (اختياري)");
+        final EditText whatsapp=new EditText(act);whatsapp.setHint("رقم واتساب مع مفتاح الدولة (اختياري)");
+        final EditText telegram=new EditText(act);telegram.setHint("يوزر تيليجرام أو رابط t.me (اختياري)");
+        if(existing!=null){title.setText(existing.optString("title",""));desc.setText(existing.optString("description",""));price.setText(existing.optString("price",""));whatsapp.setText(existing.optString("whatsapp",""));telegram.setText(existing.optString("telegram",""));}
+        form.addView(title);form.addView(desc);form.addView(price);form.addView(whatsapp);form.addView(telegram);
+        ScrollView sc=new ScrollView(act);sc.addView(form);
+        new AlertDialog.Builder(act).setTitle(existing==null?"نشر إعلان جديد":"تعديل الإعلان").setView(sc)
+            .setNegativeButton("إلغاء",null).setPositiveButton("نشر",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
+                final String t=title.getText().toString().trim(),de=desc.getText().toString().trim(),p=price.getText().toString().trim();
+                final String wa=whatsapp.getText().toString().trim(),tg=telegram.getText().toString().trim();
+                if(t.isEmpty()||de.isEmpty()){Toast.makeText(act,"اكتب عنوان الإعلان ووصفه",Toast.LENGTH_SHORT).show();return;}
+                if(wa.isEmpty()&&tg.isEmpty()){Toast.makeText(act,"أضف رقم واتساب أو حساب تيليجرام للتواصل",Toast.LENGTH_LONG).show();return;}
                 try{
                     JSONObject item=existing==null?new JSONObject():new JSONObject(existing.toString());
-                    item.put("seller",currentPhone);item.put("sellerName",currentName);item.put("title",t);item.put("description",de);item.put("price",p);
+                    item.put("seller",currentPhone);item.put("sellerName",currentName);item.put("title",t);item.put("description",de);item.put("price",p.isEmpty()?"السعر عند التواصل":p);
                     item.put("createdAt",existing==null?System.currentTimeMillis():existing.optLong("createdAt",System.currentTimeMillis()));
-                    item.put("updatedAt",System.currentTimeMillis());item.put("storeLink","nexo://store/"+currentPhone);
-                    item.put("whatsapp",currentWhatsapp);item.put("telegram",currentTelegram);
+                    item.put("updatedAt",System.currentTimeMillis());item.put("whatsapp",wa);item.put("telegram",tg);
                     Callback done=new Callback(){@Override public void done(String result){
-                        if(isDbError(result)) Toast.makeText(act,"تعذر حفظ المنتج: "+result,Toast.LENGTH_LONG).show();
-                        else {Toast.makeText(act,"تم حفظ المنتج",Toast.LENGTH_SHORT).show();showMyStoreScreen();}
+                        if(isDbError(result))Toast.makeText(act,"تعذر نشر الإعلان: "+result,Toast.LENGTH_LONG).show();
+                        else{Toast.makeText(act,"تم نشر إعلانك",Toast.LENGTH_SHORT).show();showWhatsAppHome();}
                     }};
-                    if(key==null) dbPost("storeListings",item.toString(),done); else dbPut("storeListings/"+key,item.toString(),done);
-                }catch(Exception e){Toast.makeText(act,"تعذر تجهيز المنتج",Toast.LENGTH_SHORT).show();}
+                    if(key==null)dbPost("storeListings",item.toString(),done);else dbPut("storeListings/"+key,item.toString(),done);
+                }catch(Exception e){Toast.makeText(act,"تعذر تجهيز الإعلان",Toast.LENGTH_SHORT).show();}
             }}).show();
-    }
-
-    private boolean isDbError(String response) {
+    }    private boolean isDbError(String response) {
         if(response==null) return true;
         String value=response.toLowerCase(java.util.Locale.US);
         return value.contains("error")||value.contains("permission denied")||value.contains("unauthorized")||value.contains("write_canceled");
