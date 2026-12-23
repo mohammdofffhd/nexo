@@ -1010,7 +1010,7 @@ public class NexoApp {
         final EditText telegram=new EditText(act); telegram.setHint("اسم مستخدم تيليجرام بدون @"); telegram.setText(currentTelegram); telegram.setTextColor(COLOR_TEXT); form.addView(telegram);
         Button photo=pageButton("📷  اختيار صورة شخصية"); form.addView(photo);
         photo.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("image/*");pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);act.startActivityForResult(pick,PICK_PROFILE_IMAGE);}});
-        final final AlertDialog editDialog=new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(form)
+        final AlertDialog editDialog=new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(form)
             .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
                 final String n=name.getText().toString().trim(), b=bio.getText().toString().trim(), wa=whatsapp.getText().toString().trim(), tg=telegram.getText().toString().trim();
                 if(n.isEmpty()){Toast.makeText(act,"اكتب اسمك",Toast.LENGTH_SHORT).show();return;}
