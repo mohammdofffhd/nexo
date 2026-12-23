@@ -1223,17 +1223,24 @@ public class NexoApp {
         final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, msgs) {
             @Override public View getView(int position, View convertView, ViewGroup parent) {
                 String row = msgs.get(position);
-                boolean mine = row.startsWith(currentName + " (" + currentPhone + "):");
+                boolean mine = row.startsWith("MINE:") || row.startsWith("VOICE_MINE:") || row.startsWith("MEDIA_MINE:");
+                String display;
+                if (row.startsWith("VOICE_")) display = "🎙️ رسالة صوتية";
+                else if (row.startsWith("MEDIA_")) display = "📎 صورة أو فيديو";
+                else if (row.startsWith("MINE:")) display = row.substring(5);
+                else if (row.startsWith("OTHER:")) display = row.substring(6);
+                else display = row;
                 LinearLayout line = new LinearLayout(act);
                 line.setGravity(mine ? Gravity.RIGHT : Gravity.LEFT);
-                line.setPadding(dp(8), dp(4), dp(8), dp(4));
+                line.setPadding(dp(10), dp(3), dp(10), dp(3));
                 TextView tv = new TextView(act);
-                tv.setText(row.startsWith("VOICE:") ? "🎙️ رسالة صوتية — اضغط للتشغيل" : row.startsWith("MEDIA:") ? "📎 صورة أو فيديو — اضغط للعرض" : row);
+                tv.setText(display);
                 tv.setTextColor(COLOR_TEXT); tv.setTextSize(16);
-                tv.setPadding(dp(14),dp(11),dp(14),dp(11));
+                tv.setPadding(dp(14),dp(10),dp(14),dp(10));
                 tv.setMaxWidth((int)(act.getResources().getDisplayMetrics().widthPixels*0.82f));
-                tv.setBackground(roundBg(mine ? 0xFF34204F : COLOR_BAR, 20));
-                line.addView(tv,new LinearLayout.LayoutParams(-2,-2)); return line;
+                tv.setBackground(roundBg(mine ? 0xFF34204F : 0xFF20202B, 18));
+                line.addView(tv,new LinearLayout.LayoutParams(-2,-2));
+                return line;
             }
         };
         lv.setAdapter(ad);
@@ -1274,8 +1281,10 @@ public class NexoApp {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 if (position >= 0 && position < msgs.size()) {
                     String selected=msgs.get(position);
-                    if(selected.startsWith("VOICE:")) playVoiceMessage(selected.substring(6));
-                    else if(selected.startsWith("MEDIA:")) showChatMedia(selected.substring(6));
+                    if(selected.startsWith("VOICE_MINE:")) playVoiceMessage(selected.substring(11));
+                    else if(selected.startsWith("VOICE_OTHER:")) playVoiceMessage(selected.substring(12));
+                    else if(selected.startsWith("MEDIA_MINE:")) showChatMedia(selected.substring(10));
+                    else if(selected.startsWith("MEDIA_OTHER:")) showChatMedia(selected.substring(11));
                 }
             }
         });
@@ -1611,9 +1620,18 @@ public class NexoApp {
                         Iterator<String> it = o.keys();
                         while (it.hasNext()) {
                             JSONObject m = o.getJSONObject(it.next());
-                            if (m.has("voiceBase64")) msgs.add("VOICE:" + m.optString("voiceBase64"));
-                            else if(m.has("mediaBase64")) msgs.add("MEDIA:"+m.optString("mediaMime","application/octet-stream")+":"+m.optString("mediaBase64"));
-                            else msgs.add(m.optString("sender") + ": " + m.optString("text"));
+                            String senderPhone = m.optString("senderPhone", "");
+                            if (senderPhone.isEmpty()) {
+                                String legacySender = m.optString("sender", "");
+                                int open = legacySender.lastIndexOf('(');
+                                int close = legacySender.lastIndexOf(')');
+                                if (open >= 0 && close > open) senderPhone = legacySender.substring(open + 1, close);
+                            }
+                            boolean mine = currentPhone.equals(senderPhone);
+                            String side = mine ? "MINE:" : "OTHER:";
+                            if (m.has("voiceBase64")) msgs.add((mine ? "VOICE_MINE:" : "VOICE_OTHER:") + m.optString("voiceBase64"));
+                            else if(m.has("mediaBase64")) msgs.add((mine ? "MEDIA_MINE:" : "MEDIA_OTHER:") + m.optString("mediaMime","application/octet-stream")+":"+m.optString("mediaBase64"));
+                            else msgs.add(side + m.optString("text"));
                         }
                     }
                     ad.notifyDataSetChanged();
