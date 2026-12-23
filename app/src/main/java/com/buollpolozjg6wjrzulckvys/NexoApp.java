@@ -710,7 +710,7 @@ public class NexoApp {
     private void checkChatMembership(final String chatId, final Callback cb) {
         dbGet("members/" + chatId + "/" + enc(currentPhone), new Callback() {
             @Override public void done(String res) {
-                cb.done("true".equalsIgnoreCase(res == null ? "" : res.trim()));
+                cb.done(Boolean.toString("true".equalsIgnoreCase(res == null ? "" : res.trim())));
             }
         });
     }
