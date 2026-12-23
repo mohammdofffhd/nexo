@@ -500,14 +500,15 @@ public class NexoApp {
                         TextView title=pageText(post.optString("title","إعلان"));title.setTextSize(19);title.setTypeface(null,Typeface.BOLD);
                         TextView price=pageText(post.optString("price","السعر عند التواصل"));price.setTextColor(0xFF75D6A3);price.setTextSize(16);
                         TextView desc=pageText(post.optString("description",""));desc.setTextSize(15);
+                        card.addView(who);card.addView(title);card.addView(price);
                         String imageData=post.optString("imageBase64","");
                         if(!imageData.isEmpty()){
                             try{byte[] bytes=Base64.decode(imageData,Base64.DEFAULT);Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
                                 if(bitmap!=null){ImageView photoView=new ImageView(act);photoView.setImageBitmap(bitmap);photoView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                                    LinearLayout.LayoutParams photoLp=new LinearLayout.LayoutParams(-1,dp(210));photoLp.bottomMargin=dp(8);card.addView(photoView,2,photoLp);}
+                                    LinearLayout.LayoutParams photoLp=new LinearLayout.LayoutParams(-1,dp(210));photoLp.bottomMargin=dp(8);card.addView(photoView,photoLp);}
                             }catch(Exception ignored){}
                         }
-                        card.addView(who);card.addView(title);card.addView(price);card.addView(desc);
+                        card.addView(desc);
                         Button contact=pageButton("تواصل مع البائع");
                         final String wa=post.optString("whatsapp",""),tg=post.optString("telegram","");
                         contact.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreProductContact(post.optString("seller"),post.optString("title","الإعلان"),wa,tg);}});
