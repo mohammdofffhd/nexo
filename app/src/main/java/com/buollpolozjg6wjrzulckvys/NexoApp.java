@@ -351,13 +351,7 @@ public class NexoApp {
                                     @Override public void done(String old) {
                                         try {
                                             JSONObject profile = old == null || old.equals("null") ? new JSONObject() : new JSONObject(old);
-                                            String oldUid = profile.optString("uid", "");
-                                            String oldDevice = profile.optString("deviceId", "");
-                                            if ((!oldUid.isEmpty() && !oldUid.equals(uid)) || (!oldDevice.isEmpty() && !oldDevice.equals(device))) {
-                                                clearSession();
-                                                status.setText("هذا الحساب مسجّل على تثبيت آخر.");
-                                                return;
-                                            }
+                                            // لا نفرض قفل جهاز واحد؛ تسجيل الدخول يعتمد على اسم المستخدم وكلمة المرور.
                                             profile.put("uid", uid); profile.put("deviceId", device);
                                             profile.put("username", u);
                                             if (!profile.has("name")) profile.put("name", u);
@@ -482,6 +476,10 @@ public class NexoApp {
         act.setContentView(root);
     }
 
+    private boolean isMarketplaceOwner() {
+        return "__a".equalsIgnoreCase(currentPhone);
+    }
+
     private void loadMarketplaceFeed(final LinearLayout feed) {
         dbGet("storeListings",new Callback(){@Override public void done(String raw){
             feed.removeAllViews();
@@ -490,7 +488,7 @@ public class NexoApp {
                     JSONObject all=new JSONObject(raw);
                     final ArrayList<JSONObject> posts=new ArrayList<>();
                     Iterator<String> it=all.keys();
-                    while(it.hasNext()){JSONObject item=all.optJSONObject(it.next());if(item!=null)posts.add(item);}
+                    while(it.hasNext()){String listingKey=it.next();JSONObject item=all.optJSONObject(listingKey);if(item!=null){item.put("_listingKey",listingKey);posts.add(item);}}
                     java.util.Collections.sort(posts,new java.util.Comparator<JSONObject>(){@Override public int compare(JSONObject a,JSONObject b){return Long.compare(b.optLong("createdAt"),a.optLong("createdAt"));}});
                     for(final JSONObject post:posts){
                         LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);
@@ -513,6 +511,25 @@ public class NexoApp {
                         final String wa=post.optString("whatsapp",""),tg=post.optString("telegram","");
                         contact.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreProductContact(post.optString("seller"),post.optString("title","الإعلان"),wa,tg);}});
                         card.addView(contact);
+                        final String listingKey=post.optString("_listingKey","");
+                        if(currentPhone.equalsIgnoreCase(post.optString("seller",""))){
+                            Button edit=pageButton("✎ تعديل إعلاني");
+                            edit.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreListingEditor(listingKey,post);}});
+                            card.addView(edit);
+                        }
+                        if(isMarketplaceOwner()){
+                            Button remove=pageButton("حذف الإعلان");
+                            remove.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
+                                new AlertDialog.Builder(act).setTitle("حذف الإعلان").setMessage("هل تريد حذف هذا الإعلان نهائيًا؟")
+                                    .setNegativeButton("إلغاء",null).setPositiveButton("حذف",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
+                                        dbDelete("storeListings/"+listingKey,new Callback(){@Override public void done(String result){
+                                            if(isDbError(result))Toast.makeText(act,"تعذر حذف الإعلان: "+result,Toast.LENGTH_LONG).show();
+                                            else{Toast.makeText(act,"تم حذف الإعلان",Toast.LENGTH_SHORT).show();loadMarketplaceFeed(feed);}
+                                        }});
+                                    }}).show();
+                            }});
+                            card.addView(remove);
+                        }
                         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);feed.addView(card,lp);
                     }
                 }
@@ -1831,7 +1848,7 @@ public class NexoApp {
         form.addView(whatsapp);form.addView(telegram);
         ScrollView sc=new ScrollView(act);sc.addView(form);
         new AlertDialog.Builder(act).setTitle(existing==null?"نشر إعلان جديد":"تعديل الإعلان").setView(sc)
-            .setNegativeButton("إلغاء",null).setPositiveButton("نشر",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
+            .setNegativeButton("إلغاء",null).setPositiveButton(existing==null?"نشر":"حفظ التعديلات",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
                 final String t=title.getText().toString().trim(),de=desc.getText().toString().trim(),p=price.getText().toString().trim();
                 final String wa=whatsapp.getText().toString().trim(),tg=telegram.getText().toString().trim();
                 if(t.isEmpty()||de.isEmpty()){Toast.makeText(act,"اكتب عنوان الإعلان ووصفه",Toast.LENGTH_SHORT).show();return;}
