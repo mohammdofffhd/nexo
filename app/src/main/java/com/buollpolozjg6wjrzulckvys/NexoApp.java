@@ -1231,7 +1231,7 @@ public class NexoApp {
                 tv.setText(row.startsWith("VOICE:") ? "🎙️ رسالة صوتية — اضغط للتشغيل" : row.startsWith("MEDIA:") ? "📎 صورة أو فيديو — اضغط للعرض" : row);
                 tv.setTextColor(COLOR_TEXT); tv.setTextSize(16);
                 tv.setPadding(dp(14),dp(11),dp(14),dp(11));
-                tv.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.82f));
+                tv.setMaxWidth((int)(act.getResources().getDisplayMetrics().widthPixels*0.82f));
                 tv.setBackground(roundBg(mine ? 0xFF34204F : COLOR_BAR, 20));
                 line.addView(tv,new LinearLayout.LayoutParams(-2,-2)); return line;
             }
