@@ -651,12 +651,24 @@ public class NexoApp {
                     @Override public void onClick(DialogInterface d, int w) {
                         final String n = eName.getText().toString().trim();
                         final String s = eStatus.getText().toString().trim();
-                        String json = "{\"phone\":\"" + currentPhone + "\",\"name\":\"" + n + "\",\"status\":\"" + s + "\",\"banned\":false}";
-                        dbPut("users/" + enc(currentPhone), json, new Callback() {
+                        dbGet("users/" + enc(currentPhone), new Callback() {
+                            @Override public void done(String oldProfile) {
+                                try {
+                                    JSONObject profile = (oldProfile == null || oldProfile.equals("null")) ? new JSONObject() : new JSONObject(oldProfile);
+                                    profile.put("phone", currentPhone);
+                                    profile.put("name", n);
+                                    profile.put("status", s);
+                                    if (!profile.has("banned")) profile.put("banned", false);
+                                    dbPut("users/" + enc(currentPhone), profile.toString(), new Callback() {
                             @Override public void done(String r) {
-                                currentName = n;
-                                currentStatus = s;
-                                showWhatsAppHome();
+                                        currentName = n;
+                                        currentStatus = s;
+                                        showWhatsAppHome();
+                                    }
+                                });
+                                } catch (Exception ex) {
+                                    Toast.makeText(act, "تعذر حفظ الملف الشخصي", Toast.LENGTH_SHORT).show();
+                                }
                             }
                         });
                     }
@@ -664,23 +676,41 @@ public class NexoApp {
     }
 
     private void loadChats(final List<String> ids, final List<String> names, final ArrayAdapter<String> ad) {
-        dbGet("chats", new Callback() {
-            @Override public void done(String res) {
-                ids.clear(); names.clear();
-                try {
-                    if (res != null && !res.equals("null")) {
-                        JSONObject obj = new JSONObject(res);
-                        Iterator<String> it = obj.keys();
-                        while (it.hasNext()) {
-                            String id = it.next();
-                            JSONObject c = obj.getJSONObject(id);
-                            String title = c.optString("title", "محادثة");
-                            ids.add(id);
-                            names.add(title);
-                        }
+        // نستخدم قائمتَي العضوية والمحادثات، ولا نعرض إلا المحادثات التي يملك المستخدم عضوية فعالة فيها.
+        dbGet("members", new Callback() {
+            @Override public void done(String membersJson) {
+                final JSONObject memberships;
+                try { memberships = (membersJson == null || membersJson.equals("null")) ? new JSONObject() : new JSONObject(membersJson); }
+                catch (Exception e) { ids.clear(); names.clear(); ad.notifyDataSetChanged(); return; }
+                dbGet("chats", new Callback() {
+                    @Override public void done(String chatsJson) {
+                        ids.clear(); names.clear();
+                        try {
+                            if (chatsJson != null && !chatsJson.equals("null")) {
+                                JSONObject chats = new JSONObject(chatsJson);
+                                Iterator<String> it = chats.keys();
+                                while (it.hasNext()) {
+                                    String id = it.next();
+                                    JSONObject memberList = memberships.optJSONObject(id);
+                                    if (memberList == null || !memberList.optBoolean(enc(currentPhone), false)) continue;
+                                    JSONObject chat = chats.optJSONObject(id);
+                                    if (chat == null) continue;
+                                    ids.add(id);
+                                    names.add(chat.optString("title", "محادثة"));
+                                }
+                            }
+                        } catch (Exception ignored) { }
+                        ad.notifyDataSetChanged();
                     }
-                    ad.notifyDataSetChanged();
-                } catch (Exception e) {}
+                });
+            }
+        });
+    }
+
+    private void checkChatMembership(final String chatId, final Callback cb) {
+        dbGet("members/" + chatId + "/" + enc(currentPhone), new Callback() {
+            @Override public void done(String res) {
+                cb.done("true".equalsIgnoreCase(res == null ? "" : res.trim()));
             }
         });
     }
@@ -726,13 +756,34 @@ public class NexoApp {
                         final String id = "p_" + (currentPhone.compareTo(other) < 0 ? currentPhone + "_" + other : other + "_" + currentPhone);
                         String json = "{\"type\":\"private\",\"title\":\"محادثة مع " + other + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
                         dbPut("chats/" + id, json, new Callback() {
-                            @Override public void done(String r) { showChatRoom(id, "محادثة خاصة"); }
+                            @Override public void done(String r) {
+                                dbPut("members/" + id + "/" + enc(currentPhone), "true", new Callback() {
+                                    @Override public void done(String mine) {
+                                        dbPut("members/" + id + "/" + enc(other), "true", new Callback() {
+                                            @Override public void done(String theirs) { showChatRoom(id, "محادثة خاصة"); }
+                                        });
+                                    }
+                                });
+                            }
                         });
                     }
                 }).show();
     }
 
-    private void showChatRoom(final String chatId, String titleStr) {
+    private void showChatRoom(final String chatId, final String titleStr) {
+        checkChatMembership(chatId, new Callback() {
+            @Override public void done(String allowed) {
+                if (!"true".equals(allowed)) {
+                    Toast.makeText(act, "ليس لديك صلاحية الوصول لهذه المحادثة", Toast.LENGTH_LONG).show();
+                    showWhatsAppHome();
+                    return;
+                }
+                showChatRoomAuthorized(chatId, titleStr);
+            }
+        });
+    }
+
+    private void showChatRoomAuthorized(final String chatId, String titleStr) {
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(COLOR_BG);
@@ -811,11 +862,29 @@ public class NexoApp {
             @Override public void onClick(View v) {
                 String t = msg.getText().toString().trim();
                 if (t.isEmpty()) return;
-                String json = "{\"sender\":\"" + currentName + " (" + currentPhone + ")\",\"text\":\"" + t.replace("\"", "'") + "\",\"time\":" + System.currentTimeMillis() + "}";
-                dbPost("messages/" + chatId, json, new Callback() {
-                    @Override public void done(String r) {
-                        msg.setText("");
-                        loadMessages(chatId, msgs, ad);
+                final String messageText = t;
+                checkChatMembership(chatId, new Callback() {
+                    @Override public void done(String allowed) {
+                        if (!"true".equals(allowed)) {
+                            Toast.makeText(act, "لم تعد عضوًا في هذه المحادثة", Toast.LENGTH_SHORT).show();
+                            showWhatsAppHome();
+                            return;
+                        }
+                        try {
+                            JSONObject message = new JSONObject();
+                            message.put("sender", currentName + " (" + currentPhone + ")");
+                            message.put("senderPhone", currentPhone);
+                            message.put("text", messageText);
+                            message.put("time", System.currentTimeMillis());
+                            dbPost("messages/" + chatId, message.toString(), new Callback() {
+                                @Override public void done(String r) {
+                                    if (r != null) msg.setText("");
+                                    loadMessages(chatId, msgs, ad);
+                                }
+                            });
+                        } catch (Exception ex) {
+                            Toast.makeText(act, "تعذر تجهيز الرسالة", Toast.LENGTH_SHORT).show();
+                        }
                     }
                 });
             }
@@ -825,6 +894,18 @@ public class NexoApp {
     }
 
     private void showAttachDialog(final String chatId) {
+        checkChatMembership(chatId, new Callback() {
+            @Override public void done(String allowed) {
+                if (!"true".equals(allowed)) {
+                    Toast.makeText(act, "ليس لديك صلاحية إرسال مرفقات هنا", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                showAttachDialogAuthorized(chatId);
+            }
+        });
+    }
+
+    private void showAttachDialogAuthorized(final String chatId) {
         new AlertDialog.Builder(act)
                 .setTitle("إرسال مرفق")
                 .setItems(new String[]{"صورة", "فيديو", "مستند", "ملصق"}, new DialogInterface.OnClickListener() {
@@ -844,9 +925,29 @@ public class NexoApp {
                                         @Override public void onClick(DialogInterface d2, int w) {
                                             String t = e.getText().toString().trim();
                                             if (t.isEmpty()) return;
-                                            String json = "{\"sender\":\"" + currentName + " (" + currentPhone + ")\",\"text\":\"[ملصق] " + t.replace("\"", "'") + "\",\"time\":" + System.currentTimeMillis() + "}";
-                                            dbPost("messages/" + chatId, json, new Callback() {
-                                                @Override public void done(String r) { showChatRoom(chatId, "المحادثة"); }
+                                            final String stickerText = t;
+                                            checkChatMembership(chatId, new Callback() {
+                                                @Override public void done(String allowed) {
+                                                    if (!"true".equals(allowed)) {
+                                                        Toast.makeText(act, "لم تعد عضوًا في هذه المحادثة", Toast.LENGTH_SHORT).show();
+                                                        return;
+                                                    }
+                                                    try {
+                                                        JSONObject sticker = new JSONObject();
+                                                        sticker.put("sender", currentName + " (" + currentPhone + ")");
+                                                        sticker.put("senderPhone", currentPhone);
+                                                        sticker.put("text", "[ملصق] " + stickerText);
+                                                        sticker.put("time", System.currentTimeMillis());
+                                                        dbPost("messages/" + chatId, sticker.toString(), new Callback() {
+                                                            @Override public void done(String r) {
+                                                                if (r == null) Toast.makeText(act, "تعذر إرسال الملصق", Toast.LENGTH_SHORT).show();
+                                                                else showChatRoom(chatId, "المحادثة");
+                                                            }
+                                                        });
+                                                    } catch (Exception ex) {
+                                                        Toast.makeText(act, "تعذر تجهيز الملصق", Toast.LENGTH_SHORT).show();
+                                                    }
+                                                }
                                             });
                                         }
                                     }).show();
@@ -859,68 +960,137 @@ public class NexoApp {
         if (requestCode == 6001 && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
             String uri = data.getData().toString();
             if (pendingMediaChatId != null) {
-                String json = "{\"sender\":\"" + currentName + " (" + currentPhone + ")\",\"text\":\"[مرفق] " + uri + "\",\"time\":" + System.currentTimeMillis() + "}";
-                dbPost("messages/" + pendingMediaChatId, json, new Callback() {
-                    @Override public void done(String r) {
-                        Toast.makeText(act, "تم إرسال المرفق", Toast.LENGTH_SHORT).show();
+                final String chatId = pendingMediaChatId;
+                final String mediaUri = uri;
+                checkChatMembership(chatId, new Callback() {
+                    @Override public void done(String allowed) {
+                        if (!"true".equals(allowed)) {
+                            Toast.makeText(act, "لم تعد عضوًا في هذه المحادثة", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        try {
+                            JSONObject message = new JSONObject();
+                            message.put("sender", currentName + " (" + currentPhone + ")");
+                            message.put("senderPhone", currentPhone);
+                            message.put("text", "[مرفق] " + mediaUri);
+                            message.put("time", System.currentTimeMillis());
+                            dbPost("messages/" + chatId, message.toString(), new Callback() {
+                                @Override public void done(String r) {
+                                    Toast.makeText(act, r == null ? "تعذر إرسال المرفق" : "تم إرسال المرفق", Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                        } catch (Exception e) { }
                     }
                 });
+                pendingMediaChatId = null;
             }
         }
     }
 
     private void showMembersAndLinkDialog(final String chatId) {
-        dbGet("chats/" + chatId, new Callback() {
-            @Override public void done(String res) {
-                try {
-                    JSONObject c = new JSONObject(res);
-                    final String link = c.optString("link", "لا يوجد رابط");
-                    String type = c.optString("type", "");
-                    if (type.equals("private")) {
-                        Toast.makeText(act, "محادثة خاصة", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    dbGet("members/" + chatId, new Callback() {
-                        @Override public void done(String mres) {
-                            final List<String> members = new ArrayList<>();
-                            try {
-                                if (mres != null && !mres.equals("null")) {
-                                    JSONObject mo = new JSONObject(mres);
-                                    Iterator<String> it = mo.keys();
-                                    while (it.hasNext()) members.add(it.next());
-                                }
-                            } catch (Exception e) {}
-                            final String[] arr = members.toArray(new String[0]);
-                            new AlertDialog.Builder(act)
-                                    .setTitle("الرابط: " + link)
-                                    .setItems(arr, new DialogInterface.OnClickListener() {
-                                        @Override public void onClick(DialogInterface d, int which) {
-                                            final String phone = arr[which];
-                                            new AlertDialog.Builder(act)
-                                                    .setTitle("عضو: " + phone)
-                                                    .setMessage("إزالة العضو؟")
-                                                    .setPositiveButton("إزالة", new DialogInterface.OnClickListener() {
-                                                        @Override public void onClick(DialogInterface d2, int w) {
-                                                            dbPut("members/" + chatId + "/" + enc(phone), "false", new Callback() {
-                                                                @Override public void done(String r) {
-                                                                    Toast.makeText(act, "تمت الإزالة", Toast.LENGTH_SHORT).show();
-                                                                }
-                                                            });
-                                                        }
-                                                    })
-                                                    .setNegativeButton("إلغاء", null).show();
+        // لا نعرض بيانات الأعضاء إلا بعد التحقق من عضوية المستخدم.
+        checkChatMembership(chatId, new Callback() {
+            @Override public void done(String allowed) {
+                if (!"true".equals(allowed)) {
+                    Toast.makeText(act, "ليس لديك صلاحية الوصول لهذه المجموعة", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                dbGet("chats/" + chatId, new Callback() {
+                    @Override public void done(String res) {
+                        try {
+                            if (res == null || "null".equals(res)) return;
+                            final JSONObject c = new JSONObject(res);
+                            final String link = c.optString("link", "لا يوجد رابط");
+                            if ("private".equals(c.optString("type", ""))) {
+                                Toast.makeText(act, "محادثة خاصة", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            final boolean isCreator = currentPhone.equals(c.optString("createdBy", ""));
+                            dbGet("members/" + chatId, new Callback() {
+                                @Override public void done(String mres) {
+                                    final List<String> members = new ArrayList<>();
+                                    try {
+                                        if (mres != null && !"null".equals(mres)) {
+                                            JSONObject mo = new JSONObject(mres);
+                                            Iterator<String> it = mo.keys();
+                                            while (it.hasNext()) {
+                                                String member = it.next();
+                                                if (mo.optBoolean(member, false)) members.add(member);
+                                            }
                                         }
-                                    }).show();
+                                    } catch (Exception ignored) { }
+                                    if (members.isEmpty()) {
+                                        Toast.makeText(act, "لا يوجد أعضاء لعرضهم", Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    final String[] arr = members.toArray(new String[0]);
+                                    new AlertDialog.Builder(act)
+                                            .setTitle("الرابط: " + link + (isCreator ? "\nأنت منشئ المجموعة" : "\nيمكنك عرض الأعضاء فقط"))
+                                            .setItems(arr, new DialogInterface.OnClickListener() {
+                                                @Override public void onClick(DialogInterface d, int which) {
+                                                    final String phone = arr[which];
+                                                    if (!isCreator || phone.equals(currentPhone)) {
+                                                        Toast.makeText(act, "إزالة الأعضاء متاحة لمنشئ المجموعة فقط", Toast.LENGTH_SHORT).show();
+                                                        return;
+                                                    }
+                                                    new AlertDialog.Builder(act)
+                                                            .setTitle("عضو: " + phone)
+                                                            .setMessage("إزالة العضو من المجموعة؟")
+                                                            .setPositiveButton("إزالة", new DialogInterface.OnClickListener() {
+                                                                @Override public void onClick(DialogInterface d2, int w) {
+                                                                    checkChatMembership(chatId, new Callback() {
+                                                                        @Override public void done(String stillMember) {
+                                                                            if (!"true".equals(stillMember)) {
+                                                                                Toast.makeText(act, "فقدت صلاحية المجموعة", Toast.LENGTH_SHORT).show();
+                                                                                return;
+                                                                            }
+                                                                            dbGet("chats/" + chatId, new Callback() {
+                                                                                @Override public void done(String latest) {
+                                                                                    try {
+                                                                                        JSONObject latestChat = new JSONObject(latest);
+                                                                                        if (!currentPhone.equals(latestChat.optString("createdBy", ""))) {
+                                                                                            Toast.makeText(act, "ليست لديك صلاحية الإدارة", Toast.LENGTH_SHORT).show();
+                                                                                            return;
+                                                                                        }
+                                                                                        dbPut("members/" + chatId + "/" + enc(phone), "false", new Callback() {
+                                                                                            @Override public void done(String result) {
+                                                                                                Toast.makeText(act, result == null ? "تعذرت إزالة العضو" : "تمت إزالة العضو", Toast.LENGTH_SHORT).show();
+                                                                                            }
+                                                                                        });
+                                                                                    } catch (Exception ex) {
+                                                                                        Toast.makeText(act, "تعذر التحقق من صلاحيات المجموعة", Toast.LENGTH_SHORT).show();
+                                                                                    }
+                                                                                }
+                                                                            });
+                                                                        }
+                                                                    });
+                                                                }
+                                                            })
+                                                            .setNegativeButton("إلغاء", null).show();
+                                                }
+                                            }).show();
+                                }
+                            });
+                        } catch (Exception e) {
+                            Toast.makeText(act, "تعذر تحميل بيانات المجموعة", Toast.LENGTH_SHORT).show();
                         }
-                    });
-                } catch (Exception e) {}
+                    }
+                });
             }
         });
     }
 
-    private void loadMessages(String chatId, final List<String> msgs, final ArrayAdapter<String> ad) {
-        dbGet("messages/" + chatId, new Callback() {
-            @Override public void done(String res) {
+    private void loadMessages(final String chatId, final List<String> msgs, final ArrayAdapter<String> ad) {
+        checkChatMembership(chatId, new Callback() {
+            @Override public void done(String allowed) {
+                if (!"true".equals(allowed)) {
+                    msgs.clear();
+                    ad.notifyDataSetChanged();
+                    Toast.makeText(act, "تم رفض الوصول للمحادثة", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                dbGet("messages/" + chatId, new Callback() {
+                    @Override public void done(String res) {
                 msgs.clear();
                 try {
                     if (res != null && !res.equals("null")) {
@@ -932,7 +1102,9 @@ public class NexoApp {
                         }
                     }
                     ad.notifyDataSetChanged();
-                } catch (Exception e) {}
+                    } catch (Exception e) { }
+                    }
+                });
             }
         });
     }
