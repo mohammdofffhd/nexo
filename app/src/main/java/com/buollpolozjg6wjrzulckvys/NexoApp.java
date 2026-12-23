@@ -619,21 +619,15 @@ public class NexoApp {
     }
 
     private void showCommunitiesScreen() {
-        LinearLayout root = pageRoot("المجتمعات", "مساحات تجمع المجموعات والقنوات");
-        Button group = pageButton("＋  إنشاء مجموعة");
-        group.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { promptCreateChat("group"); }
-        });
-        root.addView(group);
-        Button channel = pageButton("＋  إنشاء قناة");
-        channel.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { promptCreateChat("channel"); }
-        });
-        root.addView(channel);
-        TextView info = pageText("ستظهر مجموعاتك وقنواتك هنا عند ربط عرضها.");
-        root.addView(info);
-        addBack(root);
-        act.setContentView(root);
+        final LinearLayout root=pageRoot("المجموعات","أنشئ مجموعاتك وشارك رابط الدعوة");
+        Button group=pageButton("＋ إنشاء مجموعة جديدة");group.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){promptCreateChat("group");}});root.addView(group);
+        Button channel=pageButton("＋ إنشاء قناة");channel.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){promptCreateChat("channel");}});root.addView(channel);
+        final ListView list=new ListView(act);list.setDivider(null);final List<String> ids=new ArrayList<>(),names=new ArrayList<>();
+        final ArrayAdapter<String> adapter=new ArrayAdapter<String>(act,android.R.layout.simple_list_item_1,names){@Override public View getView(int position,View convertView,ViewGroup parent){TextView tv=new TextView(act);tv.setText("👥  "+names.get(position)+"\nاضغط لفتح المجموعة");tv.setTextColor(COLOR_TEXT);tv.setTextSize(15);tv.setPadding(18,18,18,18);tv.setBackground(roundBg(COLOR_BAR,16));return tv;}};
+        list.setAdapter(adapter);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+        dbGet("members",new Callback(){@Override public void done(String mres){try{JSONObject memberships=new JSONObject(mres==null||"null".equals(mres)?"{}":mres);dbGet("chats",new Callback(){@Override public void done(String cres){ids.clear();names.clear();try{JSONObject chats=new JSONObject(cres==null||"null".equals(cres)?"{}":cres);Iterator<String>it=chats.keys();while(it.hasNext()){String id=it.next();JSONObject c=chats.optJSONObject(id);JSONObject members=memberships.optJSONObject(id);if(c!=null&&"group".equals(c.optString("type"))&&members!=null&&members.optBoolean(enc(currentPhone),false)){ids.add(id);names.add(c.optString("title","مجموعة"));}}}catch(Exception ignored){}adapter.notifyDataSetChanged();if(names.isEmpty())Toast.makeText(act,"لا توجد مجموعات بعد، أنشئ مجموعة وشارك رابطها",Toast.LENGTH_SHORT).show();}});}catch(Exception ignored){}}});
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener(){@Override public void onItemClick(AdapterView<?> p,View v,int pos,long id){if(pos>=0&&pos<ids.size())showChatRoom(ids.get(pos),names.get(pos));}});
+        addBack(root);act.setContentView(root);
     }
 
     private void showCallsScreen() {
