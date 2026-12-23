@@ -139,7 +139,7 @@ public class NexoApp {
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.topMargin = 18; root.addView(password, pp);
         Button login = new Button(act); login.setText("تسجيل الدخول"); login.setTextColor(Color.BLACK);
         login.setBackground(roundBg(COLOR_GREEN, 36));
-        Button register = new Button(act); register.setText("إنشاء حساب جديد"); register.setTextColor(Color.BLACK);
+        final Button register = new Button(act); register.setText("إنشاء حساب جديد"); register.setTextColor(Color.BLACK);
         register.setBackground(roundBg(COLOR_GREEN, 36));
         root.addView(login); root.addView(register);
         final TextView status = new TextView(act); status.setTextColor(COLOR_SUB); status.setGravity(Gravity.CENTER);
