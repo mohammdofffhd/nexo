@@ -1662,15 +1662,30 @@ public class NexoApp {
     }
 
     private void addChatMembersAndOpen(final String chatId,final String other,final String display) {
+        // Private chat access is validated against the chat's userA/userB fields.
+        // The membership index is only for listing chats; failure to write it must not block a valid participant.
         dbPut("members/"+chatId+"/"+enc(currentPhone),"true",new Callback(){@Override public void done(String mine){
-            if(mine==null||mine.contains("error")){Toast.makeText(act,"تعذر تسجيل عضويتك في المحادثة: "+mine,Toast.LENGTH_LONG).show();return;}
+            if(mine==null||mine.toLowerCase(java.util.Locale.US).contains("error")||mine.toLowerCase(java.util.Locale.US).contains("permission denied")){
+                openPrivateChatForParticipant(chatId,display);
+                return;
+            }
             dbPut("members/"+chatId+"/"+enc(other),"true",new Callback(){@Override public void done(String theirs){
-                if(theirs==null||theirs.contains("error")){Toast.makeText(act,"تعذر إضافة الطرف الآخر: "+theirs,Toast.LENGTH_LONG).show();return;}
-                checkChatMembership(chatId,new Callback(){@Override public void done(String allowed){
-                    if("true".equals(allowed))showChatRoomAuthorized(chatId,display);
-                    else Toast.makeText(act,"تم إنشاء المحادثة لكن تعذر التحقق من العضوية. راجع صلاحيات قاعدة البيانات.",Toast.LENGTH_LONG).show();
-                }});
+                openPrivateChatForParticipant(chatId,display);
             }});
+        }});
+    }
+
+    private void openPrivateChatForParticipant(final String chatId,final String display) {
+        dbGet("chats/"+chatId,new Callback(){@Override public void done(String raw){
+            try {
+                JSONObject chat=new JSONObject(raw==null||"null".equals(raw)?"{}":raw);
+                String a=chat.optString("userA",""),b=chat.optString("userB","");
+                if("private".equals(chat.optString("type"))&&(currentPhone.equals(a)||currentPhone.equals(b))){
+                    showChatRoomAuthorized(chatId,display);
+                } else {
+                    Toast.makeText(act,"لا يمكن فتح المحادثة: لم يتم تأكيد أنك أحد طرفيها",Toast.LENGTH_LONG).show();
+                }
+            } catch(Exception e){Toast.makeText(act,"تعذر التحقق من أطراف المحادثة",Toast.LENGTH_SHORT).show();}
         }});
     }
 
