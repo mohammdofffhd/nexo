@@ -1597,51 +1597,67 @@ public class NexoApp {
         }}).show();
     }
     private void showUserSearchDialog() {
-        final EditText query = new EditText(act);
-        query.setSingleLine(true);
-        query.setHint("@username");
-        query.setTextColor(COLOR_TEXT);
-        new AlertDialog.Builder(act).setTitle("البحث عن مستخدم").setMessage("اكتب اسم المستخدم بدون @")
-            .setView(query).setNegativeButton("إلغاء", null)
-            .setPositiveButton("بحث", new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int w) {
-                    final String username = query.getText().toString().trim().replace("@", "").toLowerCase(java.util.Locale.US);
-                    if (!username.matches("[a-z0-9_]{3,24}")) {
-                        Toast.makeText(act, "اسم المستخدم غير صحيح", Toast.LENGTH_SHORT).show(); return;
-                    }
-                    dbGet("users/" + enc(username), new Callback() {
-                        @Override public void done(String res) {
-                            try {
-                                if (res == null || res.equals("null")) {
-                                    Toast.makeText(act, "لم يتم العثور على المستخدم", Toast.LENGTH_SHORT).show(); return;
-                                }
-                                JSONObject user = new JSONObject(res);
-                                final String display = user.optString("name", username);
-                                new AlertDialog.Builder(act).setTitle(display).setMessage("@" + username + "\n" + user.optString("status", "متاح"))
-                                    .setPositiveButton("مراسلة", new DialogInterface.OnClickListener() {
-                                        @Override public void onClick(DialogInterface dialog, int which) {
-                                            final String other = username;
-                                            final String chatId = "p_" + (currentPhone.compareTo(other) < 0 ? enc(currentPhone) + "_" + enc(other) : enc(other) + "_" + enc(currentPhone));
-                                            JSONObject chat = new JSONObject();
-                                            try { chat.put("type","private"); chat.put("title",display); chat.put("createdBy",currentPhone); chat.put("createdAt",System.currentTimeMillis()); } catch(Exception ignored) {}
-                                            dbPut("chats/" + chatId, chat.toString(), new Callback() {
-                                                @Override public void done(String r) {
-                                                    dbPut("members/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
-                                                        @Override public void done(String mine) {
-                                                            dbPut("members/" + chatId + "/" + enc(other), "true", new Callback() {
-                                                                @Override public void done(String theirs) { showChatRoom(chatId, display); }
-                                                            });
-                                                        }
-                                                    });
-                                                }
-                                            });
-                                        }
-                                    }).setNegativeButton("إغلاق", null).show();
-                            } catch(Exception ex) { Toast.makeText(act, "تعذر قراءة الحساب", Toast.LENGTH_SHORT).show(); }
-                        }
-                    });
-                }
-            }).show();
+        final LinearLayout root=pageRoot("استكشاف","ابحث عن الأشخاص على Nexo");
+        final EditText query=new EditText(act);
+        query.setSingleLine(true);query.setHint("ابحث باسم المستخدم  @username");query.setTextColor(COLOR_TEXT);query.setHintTextColor(COLOR_SUB);query.setPadding(22,16,22,16);query.setBackground(roundBg(COLOR_BAR,22));
+        root.addView(query,new LinearLayout.LayoutParams(-1,-2));
+        Button search=pageButton("بحث عن مستخدم");root.addView(search);
+        final LinearLayout result=new LinearLayout(act);result.setOrientation(LinearLayout.VERTICAL);root.addView(result);
+        search.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
+            final String username=query.getText().toString().trim().replace("@","").toLowerCase(java.util.Locale.US);
+            result.removeAllViews();
+            if(!username.matches("[a-z0-9_]{3,24}")){result.addView(pageText("اكتب اسم مستخدم صحيحًا من 3 إلى 24 حرفًا."));return;}
+            result.addView(pageText("جارٍ البحث..."));
+            dbGet("users/"+enc(username),new Callback(){@Override public void done(String res){
+                result.removeAllViews();
+                try{
+                    if(res==null||"null".equals(res)){result.addView(pageText("لم نعثر على @"+username));return;}
+                    final JSONObject user=new JSONObject(res);
+                    LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(18,18,18,18);card.setBackground(roundBg(COLOR_BAR,22));
+                    TextView display=pageText(user.optString("name",username));display.setTextSize(20);display.setTypeface(null,Typeface.BOLD);
+                    TextView handle=pageText("@"+username);handle.setTextColor(COLOR_PURPLE_LIGHT);
+                    TextView bio=pageText(user.optString("bio",user.optString("status","متاح")));
+                    card.addView(display);card.addView(handle);card.addView(bio);
+                    Button open=pageButton("مراسلة");card.addView(open);
+                    open.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){openUserConversation(username,user.optString("name",username));}});
+                    result.addView(card,new LinearLayout.LayoutParams(-1,-2));
+                }catch(Exception e){result.addView(pageText("تعذر قراءة بيانات الحساب."));}
+            }});
+        }});
+        addBack(root);act.setContentView(root);
+    }
+
+    private void openUserConversation(final String username,final String display) {
+        if(username.equals(currentPhone)){Toast.makeText(act,"هذا حسابك أنت",Toast.LENGTH_SHORT).show();return;}
+        final String left=currentPhone.compareTo(username)<0?currentPhone:username;
+        final String right=currentPhone.compareTo(username)<0?username:currentPhone;
+        final String chatId="p_"+enc(left)+"_"+enc(right);
+        dbGet("users/"+enc(username),new Callback(){@Override public void done(String profile){
+            if(profile==null||"null".equals(profile)){Toast.makeText(act,"هذا المستخدم غير موجود",Toast.LENGTH_SHORT).show();return;}
+            dbGet("chats/"+chatId,new Callback(){@Override public void done(String existing){
+                if(existing==null||"null".equals(existing)){
+                    try{JSONObject chat=new JSONObject();chat.put("type","private");chat.put("title",display);chat.put("createdBy",currentPhone);chat.put("userA",left);chat.put("userB",right);chat.put("createdAt",System.currentTimeMillis());
+                        dbPut("chats/"+chatId,chat.toString(),new Callback(){@Override public void done(String saved){
+                            if(saved==null||saved.contains("error")){Toast.makeText(act,"تعذر إنشاء المحادثة: "+saved,Toast.LENGTH_LONG).show();return;}
+                            addChatMembersAndOpen(chatId,username,display);
+                        }});
+                    }catch(Exception e){Toast.makeText(act,"تعذر تجهيز المحادثة",Toast.LENGTH_SHORT).show();}
+                }else addChatMembersAndOpen(chatId,username,display);
+            }});
+        }});
+    }
+
+    private void addChatMembersAndOpen(final String chatId,final String other,final String display) {
+        dbPut("members/"+chatId+"/"+enc(currentPhone),"true",new Callback(){@Override public void done(String mine){
+            if(mine==null||mine.contains("error")){Toast.makeText(act,"تعذر تسجيل عضويتك في المحادثة: "+mine,Toast.LENGTH_LONG).show();return;}
+            dbPut("members/"+chatId+"/"+enc(other),"true",new Callback(){@Override public void done(String theirs){
+                if(theirs==null||theirs.contains("error")){Toast.makeText(act,"تعذر إضافة الطرف الآخر: "+theirs,Toast.LENGTH_LONG).show();return;}
+                checkChatMembership(chatId,new Callback(){@Override public void done(String allowed){
+                    if("true".equals(allowed))showChatRoomAuthorized(chatId,display);
+                    else Toast.makeText(act,"تم إنشاء المحادثة لكن تعذر التحقق من العضوية. راجع صلاحيات قاعدة البيانات.",Toast.LENGTH_LONG).show();
+                }});
+            }});
+        }});
     }
 
 
