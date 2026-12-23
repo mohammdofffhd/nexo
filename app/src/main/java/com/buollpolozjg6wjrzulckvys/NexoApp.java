@@ -1192,7 +1192,7 @@ public class NexoApp {
         send.setBackgroundColor(Color.TRANSPARENT);
         bottom.addView(send);
 
-        Button voice = new Button(act);
+        final Button voice = new Button(act);
         voice.setText("🎙️");
         voice.setTextColor(COLOR_GREEN);
         voice.setBackgroundColor(Color.TRANSPARENT);
