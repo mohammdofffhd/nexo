@@ -26,3 +26,6 @@ android {
 dependencies {
 	implementation fileTree(dir: 'libs', include: ['*.jar'])
 }
+
+// Load Firebase project configuration from app/google-services.json.
+apply plugin: 'com.google.gms.google-services'
