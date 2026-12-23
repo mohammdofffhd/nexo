@@ -1836,28 +1836,90 @@ public class NexoApp {
 
 
     private void showMyStoreScreen() {
-        final LinearLayout root=pageRoot("متجري","واجهة متجرك العامة · @"+currentPhone);
-        TextView link=pageText("رابط متجرك: nexo://store/"+currentPhone); link.setTextColor(COLOR_PURPLE_LIGHT); root.addView(link);
-        Button share=pageButton("مشاركة رابط المتجر"); share.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){shareText("متجر @"+currentPhone+" على Nexo","nexo://store/"+currentPhone);}});root.addView(share);
+        final LinearLayout root=pageRoot("متجري","إدارة المنتجات والخدمات · @"+currentPhone);
+        TextView link=pageText("رابط متجرك: nexo://store/"+currentPhone);
+        link.setTextColor(COLOR_PURPLE_LIGHT); root.addView(link);
+        Button share=pageButton("مشاركة رابط المتجر");
+        share.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){shareText("متجر @"+currentPhone+" على Nexo","nexo://store/"+currentPhone);}});
+        root.addView(share);
         Button add=pageButton("＋ إضافة منتج أو خدمة"); root.addView(add);
-        final LinearLayout list=new LinearLayout(act);list.setOrientation(LinearLayout.VERTICAL);root.addView(list);
-        add.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
-            LinearLayout form=new LinearLayout(act);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(18,8,18,8);
-            final EditText title=new EditText(act);title.setHint("اسم المنتج أو الخدمة");
-            final EditText desc=new EditText(act);desc.setHint("الوصف والتفاصيل");
-            final EditText price=new EditText(act);price.setHint("السعر والعملة");
-            form.addView(title);form.addView(desc);form.addView(price);
-            new AlertDialog.Builder(act).setTitle("إضافة منتج إلى متجرك").setView(form).setNegativeButton("إلغاء",null).setPositiveButton("نشر",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
-                String t=title.getText().toString().trim(),de=desc.getText().toString().trim(),p=price.getText().toString().trim();
-                if(t.isEmpty()||de.isEmpty()||p.isEmpty()){Toast.makeText(act,"أكمل اسم المنتج والوصف والسعر",Toast.LENGTH_SHORT).show();return;}
-                try{JSONObject item=new JSONObject();item.put("seller",currentPhone);item.put("sellerName",currentName);item.put("title",t);item.put("description",de);item.put("price",p);item.put("createdAt",System.currentTimeMillis());item.put("storeLink","nexo://store/"+currentPhone);item.put("whatsapp",currentWhatsapp);item.put("telegram",currentTelegram);
-                    dbPost("storeListings",item.toString(),new Callback(){@Override public void done(String r){if(r==null||r.contains("error"))Toast.makeText(act,"تعذر نشر المنتج",Toast.LENGTH_SHORT).show();else{Toast.makeText(act,"تم نشر المنتج في متجرك",Toast.LENGTH_SHORT).show();showMyStoreScreen();}}});
-                }catch(Exception ex){Toast.makeText(act,"تعذر تجهيز المنتج",Toast.LENGTH_SHORT).show();}
-            }}).show();
-        }});
-        dbGet("storeListings",new Callback(){@Override public void done(String res){list.removeAllViews();try{if(res!=null&&!"null".equals(res)){JSONObject all=new JSONObject(res);Iterator<String>it=all.keys();while(it.hasNext()){JSONObject item=all.optJSONObject(it.next());if(item==null||!currentPhone.equals(item.optString("seller")))continue;LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(16,12,16,12);card.setBackground(roundBg(COLOR_BAR,18));TextView t=pageText(item.optString("title"));t.setTypeface(null,Typeface.BOLD);TextView p=pageText("السعر: "+item.optString("price"));p.setTextColor(COLOR_PURPLE_LIGHT);TextView de=pageText(item.optString("description"));card.addView(t);card.addView(p);card.addView(de);list.addView(card,new LinearLayout.LayoutParams(-1,-2));}}}catch(Exception ignored){}if(list.getChildCount()==0)list.addView(pageText("متجرك فارغ حاليًا. أضف أول منتج ليظهر للزوار."));}});
-        addBack(root);act.setContentView(root);
+        final LinearLayout list=new LinearLayout(act); list.setOrientation(LinearLayout.VERTICAL); root.addView(list);
+        add.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreListingEditor(null,null);}});
+        loadMyStoreListings(list);
+        addBack(root); act.setContentView(root);
     }
+
+    private void loadMyStoreListings(final LinearLayout list) {
+        dbGet("storeListings",new Callback(){@Override public void done(String res){
+            list.removeAllViews();
+            try {
+                if(res!=null&&!"null".equals(res)){
+                    JSONObject all=new JSONObject(res); Iterator<String> it=all.keys();
+                    while(it.hasNext()){
+                        final String key=it.next(); final JSONObject item=all.optJSONObject(key);
+                        if(item==null||!currentPhone.equals(item.optString("seller"))) continue;
+                        LinearLayout card=new LinearLayout(act); card.setOrientation(LinearLayout.VERTICAL);
+                        card.setPadding(16,12,16,12); card.setBackground(roundBg(COLOR_BAR,18));
+                        TextView title=pageText(item.optString("title","منتج")); title.setTypeface(null,Typeface.BOLD);
+                        TextView price=pageText("السعر: "+item.optString("price","غير محدد")); price.setTextColor(COLOR_PURPLE_LIGHT);
+                        TextView desc=pageText(item.optString("description",""));
+                        card.addView(title); card.addView(price); card.addView(desc);
+                        LinearLayout actions=new LinearLayout(act); actions.setOrientation(LinearLayout.HORIZONTAL);
+                        Button edit=pageButton("تعديل"); Button remove=pageButton("حذف");
+                        actions.addView(edit,new LinearLayout.LayoutParams(0,-2,1)); actions.addView(remove,new LinearLayout.LayoutParams(0,-2,1));
+                        card.addView(actions);
+                        edit.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStoreListingEditor(key,item);}});
+                        remove.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
+                            new AlertDialog.Builder(act).setTitle("حذف المنتج").setMessage("هل تريد حذف هذا المنتج من متجرك؟")
+                                .setNegativeButton("إلغاء",null).setPositiveButton("حذف",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
+                                    dbDelete("storeListings/"+key,new Callback(){@Override public void done(String result){
+                                        if(isDbError(result)) Toast.makeText(act,"تعذر حذف المنتج: "+result,Toast.LENGTH_LONG).show();
+                                        else {Toast.makeText(act,"تم حذف المنتج",Toast.LENGTH_SHORT).show();loadMyStoreListings(list);}
+                                    }});
+                                }}).show();
+                        }});
+                        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=12;
+                        list.addView(card,lp);
+                    }
+                }
+            } catch(Exception e){list.addView(pageText("تعذر تحميل منتجات متجرك: "+e.getMessage()));}
+            if(list.getChildCount()==0) list.addView(pageText("متجرك فارغ حاليًا. أضف أول منتج ليظهر للزوار."));
+        }});
+    }
+
+    private void showStoreListingEditor(final String key,final JSONObject existing) {
+        LinearLayout form=new LinearLayout(act); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(18,8,18,8);
+        final EditText title=new EditText(act); title.setHint("اسم المنتج أو الخدمة");
+        final EditText desc=new EditText(act); desc.setHint("الوصف والتفاصيل");
+        final EditText price=new EditText(act); price.setHint("السعر والعملة");
+        if(existing!=null){title.setText(existing.optString("title",""));desc.setText(existing.optString("description",""));price.setText(existing.optString("price",""));}
+        form.addView(title);form.addView(desc);form.addView(price);
+        new AlertDialog.Builder(act).setTitle(existing==null?"إضافة منتج أو خدمة":"تعديل المنتج").setView(form)
+            .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
+                String t=title.getText().toString().trim(),de=desc.getText().toString().trim(),p=price.getText().toString().trim();
+                if(t.isEmpty()||de.isEmpty()||p.isEmpty()){Toast.makeText(act,"أكمل الاسم والوصف والسعر",Toast.LENGTH_SHORT).show();return;}
+                try{
+                    JSONObject item=existing==null?new JSONObject():new JSONObject(existing.toString());
+                    item.put("seller",currentPhone);item.put("sellerName",currentName);item.put("title",t);item.put("description",de);item.put("price",p);
+                    item.put("createdAt",existing==null?System.currentTimeMillis():existing.optLong("createdAt",System.currentTimeMillis()));
+                    item.put("updatedAt",System.currentTimeMillis());item.put("storeLink","nexo://store/"+currentPhone);
+                    item.put("whatsapp",currentWhatsapp);item.put("telegram",currentTelegram);
+                    Callback done=new Callback(){@Override public void done(String result){
+                        if(isDbError(result)) Toast.makeText(act,"تعذر حفظ المنتج: "+result,Toast.LENGTH_LONG).show();
+                        else {Toast.makeText(act,"تم حفظ المنتج",Toast.LENGTH_SHORT).show();showMyStoreScreen();}
+                    }};
+                    if(key==null) dbPost("storeListings",item.toString(),done); else dbPut("storeListings/"+key,item.toString(),done);
+                }catch(Exception e){Toast.makeText(act,"تعذر تجهيز المنتج",Toast.LENGTH_SHORT).show();}
+            }}).show();
+    }
+
+    private boolean isDbError(String response) {
+        if(response==null) return true;
+        String value=response.toLowerCase(java.util.Locale.US);
+        return value.contains("\\"error\\"")||value.contains("permission denied")||value.contains("unauthorized")||value.contains("write_canceled");
+    }
+
+
     private void showSettingsScreen() {
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -2108,6 +2170,13 @@ public class NexoApp {
                 ui.post(new Runnable() { @Override public void run() { cb.done(res); } });
             }
         }).start();
+    }
+
+    private void dbDelete(final String path,final Callback cb) {
+        new Thread(new Runnable(){@Override public void run(){
+            final String res=http("DELETE",path,null);
+            ui.post(new Runnable(){@Override public void run(){cb.done(res);}});
+        }}).start();
     }
 
     private void dbPost(final String path, final String json, final Callback cb) {
