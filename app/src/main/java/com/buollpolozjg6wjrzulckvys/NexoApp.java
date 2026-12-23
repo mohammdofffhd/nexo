@@ -2084,6 +2084,12 @@ public class NexoApp {
         try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
     }
 
+    private boolean isDbError(String value) {
+        if(value==null)return true;
+        String v=value.trim();
+        return v.startsWith("ERROR:") || v.startsWith("{\"error\"") || v.contains("Permission denied") || v.contains("HTTP 401") || v.contains("HTTP 403");
+    }
+
     private void dbGet(final String path, final Callback cb) {
         new Thread(new Runnable() {
             @Override public void run() {
