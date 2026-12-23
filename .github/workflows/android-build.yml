@@ -39,7 +39,7 @@ jobs:
           gradle-version: '5.1.1'
 
       - name: Build APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug -PNEXO_VERSION_CODE=${GITHUB_RUN_NUMBER}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
