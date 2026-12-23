@@ -1,0 +1,1498 @@
+package com.buollpolozjg6wjrzulckvys;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+public class NexoApp {
+
+    public static final String DB_URL = "https://nexo-d3c85-default-rtdb.firebaseio.com/";
+    public static final String OWNER_PHONE = "+972567370955";
+    public static final String[] SUPPORT = {
+            "+218921386573", "+972567370955", "+967713418438", "+963940509392"
+    };
+
+    // ألوان واتساب الداكن
+    private static final int COLOR_BG = 0xFF0B141A;
+    private static final int COLOR_BAR = 0xFF1F2C34;
+    private static final int COLOR_GREEN = 0xFF00A884;
+    private static final int COLOR_TEXT = 0xFFE9EDEF;
+    private static final int COLOR_SUB = 0xFF8696A0;
+
+    private Activity act;
+    private SharedPreferences prefs;
+    private Handler ui = new Handler(Looper.getMainLooper());
+    private String currentPhone = "";
+    private String currentName = "";
+    private String currentStatus = "متاح";
+    private String appName = "Nexo";
+    private String pendingMediaChatId = null;
+
+    public NexoApp(Activity activity) {
+        this.act = activity;
+        this.prefs = activity.getSharedPreferences("nexo_prefs", Context.MODE_PRIVATE);
+    }
+
+    public void build() {
+        currentPhone = prefs.getString("phone", "");
+        appName = prefs.getString("appName", "Nexo");
+        if (currentPhone.isEmpty()) {
+            showLoginScreen();
+        } else {
+            loadProfileThenMain(currentPhone);
+        }
+    }
+
+    private GradientDrawable roundBg(int color, int radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(radius);
+        return g;
+    }
+
+    private void loadProfileThenMain(final String phone) {
+        dbGet("users/" + enc(phone), new Callback() {
+            @Override public void done(String res) {
+                try {
+                    if (res != null && !res.equals("null") && !res.isEmpty()) {
+                        JSONObject u = new JSONObject(res);
+                        if (u.optBoolean("banned", false)) {
+                            Toast.makeText(act, "تم حظرك من الإدارة", Toast.LENGTH_LONG).show();
+                            prefs.edit().remove("phone").apply();
+                            showLoginScreen();
+                            return;
+                        }
+                        currentName = u.optString("name", phone);
+                        currentStatus = u.optString("status", "متاح");
+                    } else {
+                        currentName = phone;
+                        currentStatus = "متاح";
+                    }
+                } catch (Exception e) {
+                    currentName = phone;
+                }
+                showWhatsAppHome();
+            }
+        });
+    }
+
+    // ================= شاشة الدخول =================
+    private void showLoginScreen() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(40, 80, 40, 40);
+        root.setBackgroundColor(COLOR_BG);
+
+        TextView logo = new TextView(act);
+        logo.setText(appName);
+        logo.setTextColor(COLOR_GREEN);
+        logo.setTextSize(34);
+        logo.setTypeface(null, Typeface.BOLD);
+        logo.setGravity(Gravity.CENTER);
+        root.addView(logo);
+
+        TextView sub = new TextView(act);
+        sub.setText("أدخل رقمك للدخول");
+        sub.setTextColor(COLOR_SUB);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, 10, 0, 40);
+        root.addView(sub);
+
+        final EditText phone = new EditText(act);
+        phone.setHint("رقم الهاتف (+963...)");
+        phone.setHintTextColor(COLOR_SUB);
+        phone.setTextColor(COLOR_TEXT);
+        phone.setBackground(roundBg(COLOR_BAR, 40));
+        phone.setPadding(30, 25, 30, 25);
+        phone.setInputType(InputType.TYPE_CLASS_PHONE);
+        root.addView(phone);
+
+        final EditText code = new EditText(act);
+        code.setHint("رمز التحقق");
+        code.setHintTextColor(COLOR_SUB);
+        code.setTextColor(COLOR_TEXT);
+        code.setBackground(roundBg(COLOR_BAR, 40));
+        code.setPadding(30, 25, 30, 25);
+        code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        code.setVisibility(View.GONE);
+        root.addView(code);
+
+        final Button send = new Button(act);
+        send.setText("إرسال الرمز عبر واتساب");
+        send.setTextColor(Color.BLACK);
+        send.setBackground(roundBg(COLOR_GREEN, 40));
+        root.addView(send);
+
+        final Button verify = new Button(act);
+        verify.setText("تحقق ودخول");
+        verify.setTextColor(Color.BLACK);
+        verify.setBackground(roundBg(COLOR_GREEN, 40));
+        verify.setVisibility(View.GONE);
+        root.addView(verify);
+
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String p = phone.getText().toString().trim().replace(" ", "").replace("-", "");
+                if (!p.startsWith("+") || p.length() < 8) {
+                    Toast.makeText(act, "أدخل الرقم مع رمز الدولة", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                final String otp = String.valueOf(100000 + (int)(Math.random() * 900000));
+                dbPut("otpCodes/" + enc(p), "{\"code\":\"" + otp + "\",\"time\":" + System.currentTimeMillis() + "}", new Callback() {
+                    @Override public void done(String res) {
+                        code.setVisibility(View.VISIBLE);
+                        verify.setVisibility(View.VISIBLE);
+                        Toast.makeText(act, "الرمز: " + otp, Toast.LENGTH_LONG).show();
+                        openWhatsApp("+972567370955", "رمز التحقق Nexo: " + otp);
+                    }
+                });
+            }
+        });
+
+        verify.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String p = phone.getText().toString().trim().replace(" ", "").replace("-", "");
+                final String c = code.getText().toString().trim();
+                dbGet("otpCodes/" + enc(p), new Callback() {
+                    @Override public void done(String res) {
+                        try {
+                            if (res == null || res.equals("null")) return;
+                            JSONObject o = new JSONObject(res);
+                            if (!c.equals(o.optString("code"))) {
+                                Toast.makeText(act, "الرمز غير صحيح", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            prefs.edit().putString("phone", p).apply();
+                            currentPhone = p;
+                            dbGet("users/" + enc(p), new Callback() {
+                                @Override public void done(String r) {
+                                    if (r == null || r.equals("null") || r.isEmpty()) {
+                                        String json = "{\"phone\":\"" + p + "\",\"name\":\"" + p + "\",\"status\":\"متاح\",\"createdAt\":" + System.currentTimeMillis() + ",\"banned\":false}";
+                                        dbPut("users/" + enc(p), json, new Callback() {
+                                            @Override public void done(String rr) { loadProfileThenMain(p); }
+                                        });
+                                    } else {
+                                        loadProfileThenMain(p);
+                                    }
+                                }
+                            });
+                        } catch (Exception ex) {}
+                    }
+                });
+            }
+        });
+
+        ScrollView sv = new ScrollView(act);
+        sv.setBackgroundColor(COLOR_BG);
+        sv.addView(root);
+        act.setContentView(sv);
+    }
+
+    // ================= الواجهة الرئيسية مثل واتساب =================
+    private void showWhatsAppHome() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_BG);
+
+        // الشريط العلوي
+        LinearLayout top = new LinearLayout(act);
+        top.setBackgroundColor(COLOR_BAR);
+        top.setPadding(30, 25, 30, 25);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView tvTitle = new TextView(act);
+        tvTitle.setText(appName);
+        tvTitle.setTextColor(COLOR_TEXT);
+        tvTitle.setTextSize(24);
+        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(tvTitle);
+
+        Button bMenu = new Button(act);
+        bMenu.setText("⋮");
+        bMenu.setTextColor(COLOR_TEXT);
+        bMenu.setTextSize(22);
+        bMenu.setBackgroundColor(Color.TRANSPARENT);
+        bMenu.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showMainMenu(v); }
+        });
+        top.addView(bMenu);
+        root.addView(top);
+
+        // مربع البحث
+        TextView search = new TextView(act);
+        search.setText("🔍  بحث...");
+        search.setTextColor(COLOR_SUB);
+        search.setBackground(roundBg(COLOR_BAR, 60));
+        search.setPadding(30, 20, 30, 20);
+        LinearLayout.LayoutParams lpSearch = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpSearch.setMargins(25, 20, 25, 20);
+        search.setLayoutParams(lpSearch);
+        root.addView(search);
+
+        // الأزرار الدائرية (الكل، غير مقروءة، المفضلة، المجموعات، +)
+        LinearLayout filters = new LinearLayout(act);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        filters.setPadding(20, 10, 20, 20);
+        String[] chips = {"الكل", "غير مقروءة", "المفضلة", "المجموعات", "+"};
+        for (int i = 0; i < chips.length; i++) {
+            TextView chip = new TextView(act);
+            chip.setText(chips[i]);
+            chip.setTextColor(i == 0 ? COLOR_GREEN : COLOR_TEXT);
+            chip.setPadding(25, 12, 25, 12);
+            chip.setBackground(roundBg(i == 0 ? 0xFF103629 : COLOR_BAR, 60));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(6, 0, 6, 0);
+            chip.setLayoutParams(lp);
+            if (i == 4) {
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showCreateMenuDialog(); }
+                });
+            }
+            filters.addView(chip);
+        }
+        root.addView(filters);
+
+        // قائمة المحادثات
+        final ListView lv = new ListView(act);
+        lv.setBackgroundColor(COLOR_BG);
+        lv.setDivider(null);
+        lv.setDividerHeight(0);
+
+        final List<String> ids = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, names) {
+            @Override public View getView(int pos, View convertView, ViewGroup parent) {
+                LinearLayout row = new LinearLayout(act);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setPadding(25, 25, 25, 25);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackgroundColor(COLOR_BG);
+
+                TextView avatar = new TextView(act);
+                avatar.setText(names.get(pos).substring(0, 1));
+                avatar.setTextColor(Color.WHITE);
+                avatar.setTextSize(20);
+                avatar.setGravity(Gravity.CENTER);
+                avatar.setBackground(roundBg(COLOR_GREEN, 100));
+                avatar.setLayoutParams(new LinearLayout.LayoutParams(120, 120));
+                row.addView(avatar);
+
+                LinearLayout col = new LinearLayout(act);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.setPadding(25, 0, 0, 0);
+                col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+                TextView title = new TextView(act);
+                title.setText(names.get(pos));
+                title.setTextColor(COLOR_TEXT);
+                title.setTextSize(18);
+                title.setTypeface(null, Typeface.BOLD);
+                col.addView(title);
+
+                TextView sub = new TextView(act);
+                sub.setText("اضغط لفتح المحادثة");
+                sub.setTextColor(COLOR_SUB);
+                sub.setTextSize(14);
+                col.addView(sub);
+
+                row.addView(col);
+
+                TextView time = new TextView(act);
+                time.setText("8:27 ص");
+                time.setTextColor(COLOR_SUB);
+                time.setTextSize(12);
+                row.addView(time);
+
+                return row;
+            }
+        };
+        lv.setAdapter(ad);
+        root.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        loadChats(ids, names, ad);
+
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                showChatRoom(ids.get(pos), names.get(pos));
+            }
+        });
+
+        lv.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override public boolean onItemLongClick(AdapterView<?> p, View v, final int pos, long id) {
+                final String chatId = ids.get(pos);
+                new AlertDialog.Builder(act)
+                        .setTitle("خيارات المحادثة")
+                        .setItems(new String[]{"قفل المحادثة", "أرشفة المحادثة"}, new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                if (w == 0) {
+                                    promptLockChat(chatId);
+                                } else {
+                                    dbPut("archived/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
+                                        @Override public void done(String r) { showWhatsAppHome(); }
+                                    });
+                                }
+                            }
+                        }).show();
+                return true;
+            }
+        });
+
+        // الشريط السفلي (5 أقسام مثل واتساب)
+        LinearLayout bottomBar = new LinearLayout(act);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setBackgroundColor(COLOR_BAR);
+        bottomBar.setPadding(10, 15, 10, 15);
+
+        String[] tabs = {"الدردشات", "التحديثات", "المجتمعات", "المكالمات", "أنت"};
+        for (int i = 0; i < tabs.length; i++) {
+            final int idx = i;
+            TextView tab = new TextView(act);
+            tab.setText(tabs[i]);
+            tab.setGravity(Gravity.CENTER);
+            tab.setTextSize(13);
+            tab.setTextColor(i == 0 ? COLOR_TEXT : COLOR_SUB);
+            tab.setPadding(10, 15, 10, 15);
+            if (i == 0) {
+                tab.setBackground(roundBg(0xFF103629, 50));
+            }
+            tab.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            tab.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (idx == 1) showStickerScreen();
+                    else if (idx == 2) showChatsListDialog();
+                    else if (idx == 3) showSupportScreen();
+                    else if (idx == 4) showEditProfileDialog();
+                    else showWhatsAppHome();
+                }
+            });
+            bottomBar.addView(tab);
+        }
+        root.addView(bottomBar);
+
+        act.setContentView(root);
+    }
+
+    private void showChatsListDialog() {
+        showWhatsAppHome();
+    }
+
+    private void showCreateMenuDialog() {
+        new AlertDialog.Builder(act)
+                .setTitle("إنشاء جديد")
+                .setItems(new String[]{"محادثة خاصة", "مجموعة جديدة", "قناة جديدة", "المتجر"}, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (w == 0) promptPrivateChat();
+                        else if (w == 1) promptCreateChat("group");
+                        else if (w == 2) promptCreateChat("channel");
+                        else showStoreScreen();
+                    }
+                }).show();
+    }
+
+    // ================= قائمة الثلاث نقاط =================
+    private void showMainMenu(View anchor) {
+        PopupMenu pm = new PopupMenu(act, anchor);
+        pm.getMenu().add(1, 1, 1, "الإعدادات");
+        pm.getMenu().add(1, 2, 2, "فريق الدعم");
+        if (OWNER_PHONE.equals(currentPhone)) {
+            pm.getMenu().add(1, 3, 3, "ملكية التطبيق (المالك)");
+        }
+        pm.getMenu().add(1, 4, 4, "نسخ احتياطية");
+        pm.getMenu().add(1, 5, 5, "قفل الدردشات");
+        pm.getMenu().add(1, 6, 6, "أرشفة الدردشات");
+        pm.getMenu().add(1, 7, 7, "إنشاء ملصقات");
+        pm.getMenu().add(1, 8, 8, "تسجيل خروج");
+        pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override public boolean onMenuItemClick(android.view.MenuItem item) {
+                switch (item.getItemId()) {
+                    case 1: showSettingsScreen(); return true;
+                    case 2: showSupportScreen(); return true;
+                    case 3: showOwnerScreen(); return true;
+                    case 4: showBackupScreen(); return true;
+                    case 5: showLockListScreen(); return true;
+                    case 6: showArchiveListScreen(); return true;
+                    case 7: showStickerScreen(); return true;
+                    case 8: prefs.edit().remove("phone").apply(); showLoginScreen(); return true;
+                }
+                return false;
+            }
+        });
+        pm.show();
+    }
+
+    // ================= الملصقات =================
+    private void showStickerScreen() {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackgroundColor(COLOR_BG);
+        l.setPadding(30, 30, 30, 30);
+
+        TextView tv = new TextView(act);
+        tv.setText("إنشاء ملصقات");
+        tv.setTextColor(COLOR_TEXT);
+        tv.setTextSize(22);
+        l.addView(tv);
+
+        String[] opts = {"ملصقات ثابتة", "ملصقات متحركة", "ملصقات صوتية"};
+        final String[] types = {"static", "animated", "voice"};
+        for (int i = 0; i < opts.length; i++) {
+            Button b = new Button(act);
+            b.setText(opts[i]);
+            b.setTextColor(Color.BLACK);
+            b.setBackground(roundBg(COLOR_GREEN, 40));
+            final String t = types[i];
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showCreateStickerDialog(t); }
+            });
+            l.addView(b);
+        }
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        l.addView(back);
+        act.setContentView(l);
+    }
+
+    private void showCreateStickerDialog(final String type) {
+        final EditText e = new EditText(act);
+        e.setHint(type.equals("static") ? "نص الملصق الثابت" : type.equals("animated") ? "رابط/رمز الملصق المتحرك" : "نص الملصق الصوتي");
+        new AlertDialog.Builder(act).setTitle("إنشاء ملصق جديد").setView(e)
+                .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String val = e.getText().toString().trim();
+                        if (val.isEmpty()) return;
+                        String id = "stk_" + System.currentTimeMillis();
+                        String json = "{\"type\":\"" + type + "\",\"content\":\"" + val.replace("\"", "'") + "\",\"owner\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
+                        dbPut("stickers/" + id, json, new Callback() {
+                            @Override public void done(String r) {
+                                Toast.makeText(act, "تم حفظ الملصق", Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void showLockListScreen() {
+        Toast.makeText(act, "اضغط مطولاً على المحادثة لقفلها", Toast.LENGTH_LONG).show();
+        showWhatsAppHome();
+    }
+
+    private void showArchiveListScreen() {
+        Toast.makeText(act, "اضغط مطولاً على المحادثة لأرشفتها", Toast.LENGTH_LONG).show();
+        showWhatsAppHome();
+    }
+
+    private void promptLockChat(final String chatId) {
+        final EditText e = new EditText(act);
+        e.setHint("رمز قفل المحادثة (PIN)");
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(act).setTitle("قفل المحادثة").setView(e)
+                .setPositiveButton("قفل", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String pin = e.getText().toString().trim();
+                        if (pin.isEmpty()) return;
+                        dbPut("locks/" + chatId + "/" + enc(currentPhone), pin, new Callback() {
+                            @Override public void done(String r) {
+                                Toast.makeText(act, "تم القفل", Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void showSupportScreen() {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackgroundColor(COLOR_BG);
+        l.setPadding(30, 30, 30, 30);
+
+        TextView tv = new TextView(act);
+        tv.setText("فريق الدعم");
+        tv.setTextColor(COLOR_TEXT);
+        tv.setTextSize(22);
+        l.addView(tv);
+
+        for (final String num : SUPPORT) {
+            Button b = new Button(act);
+            b.setText("واتساب: " + num);
+            b.setTextColor(Color.BLACK);
+            b.setBackground(roundBg(COLOR_GREEN, 40));
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openWhatsApp(num, ""); }
+            });
+            l.addView(b);
+        }
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        l.addView(back);
+        act.setContentView(l);
+    }
+
+    private void showBackupScreen() {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackgroundColor(COLOR_BG);
+        l.setPadding(30, 30, 30, 30);
+
+        TextView tv = new TextView(act);
+        tv.setText("النسخ الاحتياطية");
+        tv.setTextColor(COLOR_TEXT);
+        tv.setTextSize(22);
+        l.addView(tv);
+
+        Button bExport = new Button(act);
+        bExport.setText("عرض نسخة احتياطية");
+        bExport.setTextColor(Color.BLACK);
+        bExport.setBackground(roundBg(COLOR_GREEN, 40));
+        bExport.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dbGet("users/" + enc(currentPhone), new Callback() {
+                    @Override public void done(String res) {
+                        new AlertDialog.Builder(act).setTitle("النسخة").setMessage(res).show();
+                    }
+                });
+            }
+        });
+        l.addView(bExport);
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        l.addView(back);
+        act.setContentView(l);
+    }
+
+    private void openWhatsApp(String number, String text) {
+        try {
+            String wa = number.replace("+", "").replace(" ", "").replace("-", "");
+            String url = "https://wa.me/" + wa + (text.isEmpty() ? "" : "?text=" + URLEncoder.encode(text, "UTF-8"));
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.setPackage("com.whatsapp");
+            act.startActivity(i);
+        } catch (Exception e) {
+            try {
+                String wa = number.replace("+", "").replace(" ", "").replace("-", "");
+                act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + wa)));
+            } catch (Exception ex) {}
+        }
+    }
+
+    private void showEditProfileDialog() {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(30, 30, 30, 30);
+        l.setBackgroundColor(COLOR_BAR);
+        final EditText eName = new EditText(act);
+        eName.setHint("الاسم");
+        eName.setText(currentName);
+        eName.setTextColor(COLOR_TEXT);
+        final EditText eStatus = new EditText(act);
+        eStatus.setHint("الحالة");
+        eStatus.setText(currentStatus);
+        eStatus.setTextColor(COLOR_TEXT);
+        l.addView(eName);
+        l.addView(eStatus);
+
+        new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(l)
+                .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        final String n = eName.getText().toString().trim();
+                        final String s = eStatus.getText().toString().trim();
+                        String json = "{\"phone\":\"" + currentPhone + "\",\"name\":\"" + n + "\",\"status\":\"" + s + "\",\"banned\":false}";
+                        dbPut("users/" + enc(currentPhone), json, new Callback() {
+                            @Override public void done(String r) {
+                                currentName = n;
+                                currentStatus = s;
+                                showWhatsAppHome();
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void loadChats(final List<String> ids, final List<String> names, final ArrayAdapter<String> ad) {
+        dbGet("chats", new Callback() {
+            @Override public void done(String res) {
+                ids.clear(); names.clear();
+                try {
+                    if (res != null && !res.equals("null")) {
+                        JSONObject obj = new JSONObject(res);
+                        Iterator<String> it = obj.keys();
+                        while (it.hasNext()) {
+                            String id = it.next();
+                            JSONObject c = obj.getJSONObject(id);
+                            String title = c.optString("title", "محادثة");
+                            ids.add(id);
+                            names.add(title);
+                        }
+                    }
+                    ad.notifyDataSetChanged();
+                } catch (Exception e) {}
+            }
+        });
+    }
+
+    private void promptCreateChat(final String type) {
+        LinearLayout l = new LinearLayout(act);
+        l.setOrientation(LinearLayout.VERTICAL);
+        final EditText e = new EditText(act);
+        e.setHint("الاسم");
+        final EditText eLink = new EditText(act);
+        eLink.setHint("رابط اختياري");
+        l.addView(e); l.addView(eLink);
+
+        new AlertDialog.Builder(act).setTitle(type.equals("group") ? "مجموعة جديدة" : "قناة جديدة")
+                .setView(l)
+                .setPositiveButton("إنشاء", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String name = e.getText().toString().trim();
+                        String link = eLink.getText().toString().trim();
+                        if (name.isEmpty()) return;
+                        final String id = type + "_" + System.currentTimeMillis();
+                        String json = "{\"type\":\"" + type + "\",\"title\":\"" + name + "\",\"link\":\"" + link + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
+                        dbPut("chats/" + id, json, new Callback() {
+                            @Override public void done(String r) {
+                                dbPut("members/" + id + "/" + enc(currentPhone), "true", new Callback() {
+                                    @Override public void done(String rr) { showWhatsAppHome(); }
+                                });
+                            }
+                        });
+                    }
+                }).show();
+    }
+
+    private void promptPrivateChat() {
+        final EditText e = new EditText(act);
+        e.setHint("رقم الطرف الآخر (+963...)");
+        e.setInputType(InputType.TYPE_CLASS_PHONE);
+        new AlertDialog.Builder(act).setTitle("محادثة خاصة").setView(e)
+                .setPositiveButton("بدء", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String other = e.getText().toString().trim().replace(" ", "").replace("-", "");
+                        if (other.isEmpty()) return;
+                        final String id = "p_" + (currentPhone.compareTo(other) < 0 ? currentPhone + "_" + other : other + "_" + currentPhone);
+                        String json = "{\"type\":\"private\",\"title\":\"محادثة مع " + other + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
+                        dbPut("chats/" + id, json, new Callback() {
+                            @Override public void done(String r) { showChatRoom(id, "محادثة خاصة"); }
+                        });
+                    }
+                }).show();
+    }
+
+    private void showChatRoom(final String chatId, String titleStr) {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_BG);
+
+        LinearLayout top = new LinearLayout(act);
+        top.setBackgroundColor(COLOR_BAR);
+        top.setPadding(25, 25, 25, 25);
+        TextView tvTitle = new TextView(act);
+        tvTitle.setText(titleStr);
+        tvTitle.setTextColor(COLOR_TEXT);
+        tvTitle.setTextSize(18);
+        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(tvTitle);
+
+        Button bInfo = new Button(act);
+        bInfo.setText("👥");
+        bInfo.setTextColor(COLOR_TEXT);
+        bInfo.setBackgroundColor(Color.TRANSPARENT);
+        bInfo.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showMembersAndLinkDialog(chatId); }
+        });
+        top.addView(bInfo);
+
+        Button bAttach = new Button(act);
+        bAttach.setText("📎");
+        bAttach.setTextColor(COLOR_TEXT);
+        bAttach.setBackgroundColor(Color.TRANSPARENT);
+        bAttach.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showAttachDialog(chatId); }
+        });
+        top.addView(bAttach);
+
+        root.addView(top);
+
+        final ListView lv = new ListView(act);
+        lv.setBackgroundColor(COLOR_BG);
+        final List<String> msgs = new ArrayList<>();
+        final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, msgs) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                TextView tv = new TextView(act);
+                tv.setText(msgs.get(position));
+                tv.setTextColor(COLOR_TEXT);
+                tv.setPadding(25, 15, 25, 15);
+                tv.setBackground(roundBg(COLOR_BAR, 30));
+                return tv;
+            }
+        };
+        lv.setAdapter(ad);
+        root.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        loadMessages(chatId, msgs, ad);
+
+        LinearLayout bottom = new LinearLayout(act);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.setBackgroundColor(COLOR_BAR);
+        bottom.setPadding(20, 15, 20, 15);
+
+        final EditText msg = new EditText(act);
+        msg.setHint("اكتب رسالة...");
+        msg.setHintTextColor(COLOR_SUB);
+        msg.setTextColor(COLOR_TEXT);
+        msg.setBackground(roundBg(0xFF2A3942, 60));
+        msg.setPadding(25, 15, 25, 15);
+        msg.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bottom.addView(msg);
+
+        Button send = new Button(act);
+        send.setText("➤");
+        send.setTextColor(COLOR_GREEN);
+        send.setBackgroundColor(Color.TRANSPARENT);
+        bottom.addView(send);
+
+        root.addView(bottom);
+
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String t = msg.getText().toString().trim();
+                if (t.isEmpty()) return;
+                String json = "{\"sender\":\"" + currentName + " (" + currentPhone + ")\",\"text\":\"" + t.replace("\"", "'") + "\",\"time\":" + System.currentTimeMillis() + "}";
+                dbPost("messages/" + chatId, json, new Callback() {
+                    @Override public void done(String r) {
+                        msg.setText("");
+                        loadMessages(chatId, msgs, ad);
+                    }
+                });
+            }
+        });
+
+        act.setContentView(root);
+    }
+
+    private void showAttachDialog(final String chatId) {
+        new AlertDialog.Builder(act)
+                .setTitle("إرسال مرفق")
+                .setItems(new String[]{"صورة", "فيديو", "مستند", "ملصق"}, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which < 3) {
+                            pendingMediaChatId = chatId;
+                            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                            if (which == 0) i.setType("image/*");
+                            else if (which == 1) i.setType("video/*");
+                            else i.setType("*/*");
+                            act.startActivityForResult(i, 6001);
+                        } else {
+                            final EditText e = new EditText(act);
+                            e.setHint("نص الملصق");
+                            new AlertDialog.Builder(act).setTitle("ملصق").setView(e)
+                                    .setPositiveButton("إرسال", new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface d2, int w) {
+                                            String t = e.getText().toString().trim();
+                                            if (t.isEmpty()) return;
+                                            String json = "{\"sender\":\"" + currentName + " (" + currentPhone + ")\",\"text\":\"[ملصق] " + t.replace("\"", "'") + "\",\"time\":" + System.currentTimeMillis() + "}";
+                                            dbPost("messages/" + chatId, json, new Callback() {
+                                                @Override public void done(String r) { showChatRoom(chatId, "المحادثة"); }
+                                            });
+                                        }
+                                    }).show();
+                        }
+                    }
+                }).show();
+    }
+
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == 6001 && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            String uri = data.getData().toString();
+            if (pendingMediaChatId != null) {
+                String json = "{\"sender\":\"" + currentName + " (" + currentPhone + ")\",\"text\":\"[مرفق] " + uri + "\",\"time\":" + System.currentTimeMillis() + "}";
+                dbPost("messages/" + pendingMediaChatId, json, new Callback() {
+                    @Override public void done(String r) {
+                        Toast.makeText(act, "تم إرسال المرفق", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }
+    }
+
+    private void showMembersAndLinkDialog(final String chatId) {
+        dbGet("chats/" + chatId, new Callback() {
+            @Override public void done(String res) {
+                try {
+                    JSONObject c = new JSONObject(res);
+                    final String link = c.optString("link", "لا يوجد رابط");
+                    String type = c.optString("type", "");
+                    if (type.equals("private")) {
+                        Toast.makeText(act, "محادثة خاصة", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    dbGet("members/" + chatId, new Callback() {
+                        @Override public void done(String mres) {
+                            final List<String> members = new ArrayList<>();
+                            try {
+                                if (mres != null && !mres.equals("null")) {
+                                    JSONObject mo = new JSONObject(mres);
+                                    Iterator<String> it = mo.keys();
+                                    while (it.hasNext()) members.add(it.next());
+                                }
+                            } catch (Exception e) {}
+                            final String[] arr = members.toArray(new String[0]);
+                            new AlertDialog.Builder(act)
+                                    .setTitle("الرابط: " + link)
+                                    .setItems(arr, new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface d, int which) {
+                                            final String phone = arr[which];
+                                            new AlertDialog.Builder(act)
+                                                    .setTitle("عضو: " + phone)
+                                                    .setMessage("إزالة العضو؟")
+                                                    .setPositiveButton("إزالة", new DialogInterface.OnClickListener() {
+                                                        @Override public void onClick(DialogInterface d2, int w) {
+                                                            dbPut("members/" + chatId + "/" + enc(phone), "false", new Callback() {
+                                                                @Override public void done(String r) {
+                                                                    Toast.makeText(act, "تمت الإزالة", Toast.LENGTH_SHORT).show();
+                                                                }
+                                                            });
+                                                        }
+                                                    })
+                                                    .setNegativeButton("إلغاء", null).show();
+                                        }
+                                    }).show();
+                        }
+                    });
+                } catch (Exception e) {}
+            }
+        });
+    }
+
+    private void loadMessages(String chatId, final List<String> msgs, final ArrayAdapter<String> ad) {
+        dbGet("messages/" + chatId, new Callback() {
+            @Override public void done(String res) {
+                msgs.clear();
+                try {
+                    if (res != null && !res.equals("null")) {
+                        JSONObject o = new JSONObject(res);
+                        Iterator<String> it = o.keys();
+                        while (it.hasNext()) {
+                            JSONObject m = o.getJSONObject(it.next());
+                            msgs.add(m.optString("sender") + ": " + m.optString("text"));
+                        }
+                    }
+                    ad.notifyDataSetChanged();
+                } catch (Exception e) {}
+            }
+        });
+    }
+
+    private void showStoreScreen() {
+        final LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(18, 18, 18, 12);
+        root.setBackgroundColor(COLOR_BG);
+
+        TextView title = new TextView(act);
+        title.setText("Nexo | السوق الرقمي");
+        title.setTextColor(COLOR_TEXT);
+        title.setTextSize(23);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setPadding(8, 12, 8, 8);
+        root.addView(title);
+
+        TextView subtitle = new TextView(act);
+        subtitle.setText("تصفّح المنتجات واختر المنتج للتواصل مع البائع مباشرة. الدفع والتسليم يتمان بالاتفاق بينكما خارج التطبيق.");
+        subtitle.setTextColor(COLOR_SUB);
+        subtitle.setTextSize(13);
+        subtitle.setPadding(8, 0, 8, 14);
+        root.addView(subtitle);
+
+        final ListView lv = new ListView(act);
+        lv.setDivider(null);
+        lv.setBackgroundColor(COLOR_BG);
+        final List<String> rows = new ArrayList<>();
+        final List<String> details = new ArrayList<>();
+        final List<String> prices = new ArrayList<>();
+        final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, rows) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                LinearLayout card = new LinearLayout(act);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(22, 17, 22, 17);
+                card.setBackground(roundBg(COLOR_BAR, 18));
+                TextView name = new TextView(act);
+                name.setText(rows.get(position));
+                name.setTextColor(COLOR_TEXT);
+                name.setTextSize(16);
+                name.setTypeface(null, Typeface.BOLD);
+                card.addView(name);
+                TextView price = new TextView(act);
+                price.setText("السعر: " + prices.get(position));
+                price.setTextColor(COLOR_GREEN);
+                price.setTextSize(14);
+                price.setPadding(0, 7, 0, 0);
+                card.addView(price);
+                TextView hint = new TextView(act);
+                hint.setText("اضغط لعرض التفاصيل والتواصل ←");
+                hint.setTextColor(COLOR_SUB);
+                hint.setTextSize(12);
+                hint.setPadding(0, 5, 0, 0);
+                card.addView(hint);
+                return card;
+            }
+        };
+        lv.setAdapter(ad);
+        root.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                final String product = rows.get(position);
+                new AlertDialog.Builder(act)
+                        .setTitle(product)
+                        .setMessage(details.get(position) + "\n\nالسعر: " + prices.get(position) + "\n\nلإتمام الطلب تواصل مع البائع واتفق معه على طريقة الدفع والتسليم خارج التطبيق.")
+                        .setPositiveButton("مراسلة البائع داخل Nexo", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface dialog, int which) {
+                                contactStoreSeller(product);
+                            }
+                        })
+                        .setNegativeButton("إغلاق", null)
+                        .show();
+            }
+        });
+
+        LinearLayout categories = new LinearLayout(act);
+        categories.setOrientation(LinearLayout.HORIZONTAL);
+        categories.setPadding(0, 12, 0, 5);
+
+        Button bNumbers = new Button(act);
+        bNumbers.setText("الأرقام");
+        bNumbers.setTextColor(Color.BLACK);
+        bNumbers.setBackground(roundBg(COLOR_GREEN, 30));
+        bNumbers.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                rows.clear(); details.clear(); prices.clear();
+                for (String[] item : NUMBERS) {
+                    rows.add(item[0] + " (" + item[1] + ")");
+                    details.add("الدولة/الخدمة: " + item[0] + "\nالفئة: " + item[1] + "\n" + item[2]);
+                    prices.add(item[3]);
+                }
+                ad.notifyDataSetChanged();
+            }
+        });
+        categories.addView(bNumbers, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        Button bAcc = new Button(act);
+        bAcc.setText("التأسيسات");
+        bAcc.setTextColor(Color.BLACK);
+        bAcc.setBackground(roundBg(COLOR_GREEN, 30));
+        bAcc.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                rows.clear(); details.clear(); prices.clear();
+                for (String[] item : ACCOUNTS) {
+                    rows.add(item[0] + " - " + item[1]);
+                    details.add("نوع التأسيس: " + item[0] + "\nالسنة: " + item[1]);
+                    prices.add(item[2]);
+                }
+                ad.notifyDataSetChanged();
+            }
+        });
+        LinearLayout.LayoutParams accParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        accParams.setMargins(8, 0, 0, 0);
+        categories.addView(bAcc, accParams);
+        root.addView(categories);
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        root.addView(back);
+        bNumbers.performClick();
+        act.setContentView(root);
+    }
+
+    private void contactStoreSeller(final String product) {
+        final String saved = prefs.getString("store_seller_nexo", "").trim();
+        if (!saved.isEmpty()) {
+            openStorePrivateChat(saved, product);
+            return;
+        }
+        final EditText account = new EditText(act);
+        account.setSingleLine(true);
+        account.setInputType(InputType.TYPE_CLASS_PHONE);
+        account.setHint("رقم حساب البائع المسجل في Nexo");
+        account.setTextColor(COLOR_TEXT);
+        account.setHintTextColor(COLOR_SUB);
+        account.setPadding(22, 14, 22, 14);
+        new AlertDialog.Builder(act)
+                .setTitle("حساب البائع على Nexo")
+                .setMessage("أدخل رقم الهاتف الذي يستخدمه البائع لتسجيل الدخول إلى Nexo. ستُفتح محادثة داخل التطبيق، وليس واتساب.")
+                .setView(account)
+                .setPositiveButton("حفظ وفتح المحادثة", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String number = account.getText().toString().replace(" ", "").replace("-", "").trim();
+                        if (number.startsWith("00")) number = "+" + number.substring(2);
+                        if (number.length() < 8 || !number.matches("\\+?[0-9]+") || number.equals(currentPhone)) {
+                            Toast.makeText(act, "أدخل رقم حساب Nexo صحيحاً ومختلفاً عن رقمك", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        prefs.edit().putString("store_seller_nexo", number).apply();
+                        openStorePrivateChat(number, product);
+                    }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private void openStorePrivateChat(final String sellerPhone, final String product) {
+        final String buyer = currentPhone.trim();
+        final String id = "store_" + (buyer.compareTo(sellerPhone) < 0 ? enc(buyer) + "_" + enc(sellerPhone) : enc(sellerPhone) + "_" + enc(buyer));
+        try {
+            JSONObject chat = new JSONObject();
+            chat.put("type", "private");
+            chat.put("title", "طلب متجر Nexo - " + product);
+            chat.put("createdBy", buyer);
+            chat.put("buyer", buyer);
+            chat.put("seller", sellerPhone);
+            chat.put("product", product);
+            chat.put("createdAt", System.currentTimeMillis());
+            dbPut("chats/" + id, chat.toString(), new Callback() {
+                @Override public void done(String r) {
+                    dbPut("members/" + id + "/" + enc(buyer), "true", new Callback() {
+                        @Override public void done(String rr) {
+                            dbPut("members/" + id + "/" + enc(sellerPhone), "true", new Callback() {
+                                @Override public void done(String rrr) {
+                                    try {
+                                        JSONObject first = new JSONObject();
+                                        first.put("sender", currentName + " (" + buyer + ")");
+                                        first.put("text", "مرحباً، أنا مهتم بمنتج: " + product + " من متجر Nexo. هل المنتج متوفر؟");
+                                        first.put("time", System.currentTimeMillis());
+                                        dbPost("messages/" + id, first.toString(), new Callback() {
+                                            @Override public void done(String ignored) { showChatRoom(id, "البائع - " + product); }
+                                        });
+                                    } catch (Exception ignored) { showChatRoom(id, "البائع - " + product); }
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        } catch (Exception e) {
+            Toast.makeText(act, "تعذر إنشاء محادثة البائع", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showSettingsScreen() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_BG);
+        root.setPadding(30, 30, 30, 30);
+
+        TextView tv = new TextView(act);
+        tv.setText("الإعدادات");
+        tv.setTextColor(COLOR_TEXT);
+        tv.setTextSize(22);
+        root.addView(tv);
+
+        final EditText name = new EditText(act);
+        name.setHint("اسم التطبيق");
+        name.setText(appName);
+        name.setTextColor(COLOR_TEXT);
+        name.setBackground(roundBg(COLOR_BAR, 40));
+        name.setPadding(25, 20, 25, 20);
+        root.addView(name);
+
+        Button saveName = new Button(act);
+        saveName.setText("حفظ اسم التطبيق");
+        saveName.setTextColor(Color.BLACK);
+        saveName.setBackground(roundBg(COLOR_GREEN, 40));
+        saveName.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                appName = name.getText().toString().trim();
+                prefs.edit().putString("appName", appName).apply();
+                Toast.makeText(act, "تم حفظ الاسم", Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(saveName);
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        root.addView(back);
+
+        act.setContentView(root);
+    }
+
+    private void showOwnerScreen() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_BG);
+        root.setPadding(30, 30, 30, 30);
+
+        TextView tv = new TextView(act);
+        tv.setText("ملكية التطبيق");
+        tv.setTextColor(COLOR_TEXT);
+        tv.setTextSize(22);
+        root.addView(tv);
+
+        Button bUsers = new Button(act);
+        bUsers.setText("إدارة المستخدمين (حظر/فك حظر)");
+        bUsers.setTextColor(Color.BLACK);
+        bUsers.setBackground(roundBg(COLOR_GREEN, 40));
+        bUsers.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showOwnerUsersScreen(); }
+        });
+        root.addView(bUsers);
+
+        Button bTemp = new Button(act);
+        bTemp.setText("أرقام وهمية خاصة");
+        bTemp.setTextColor(Color.BLACK);
+        bTemp.setBackground(roundBg(COLOR_GREEN, 40));
+        bTemp.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showOwnerTempNumbersScreen(); }
+        });
+        root.addView(bTemp);
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        root.addView(back);
+
+        act.setContentView(root);
+    }
+
+    private void showOwnerUsersScreen() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_BG);
+
+        final ListView lv = new ListView(act);
+        lv.setBackgroundColor(COLOR_BG);
+        final List<String> rows = new ArrayList<>();
+        final List<String> phones = new ArrayList<>();
+        final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, rows) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                TextView tv = new TextView(act);
+                tv.setText(rows.get(position));
+                tv.setTextColor(COLOR_TEXT);
+                tv.setPadding(30, 20, 30, 20);
+                return tv;
+            }
+        };
+        lv.setAdapter(ad);
+        root.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        loadUsers(rows, phones, ad);
+
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> p, View v, final int pos, long id) {
+                final String ph = phones.get(pos);
+                dbGet("users/" + enc(ph) + "/banned", new Callback() {
+                    @Override public void done(String res) {
+                        final boolean isBanned = "true".equals(res);
+                        new AlertDialog.Builder(act)
+                                .setTitle(ph)
+                                .setMessage(isBanned ? "محظور" : "نشط")
+                                .setPositiveButton(isBanned ? "فك الحظر" : "حظر", new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int w) {
+                                        final boolean newVal = !isBanned;
+                                        dbPut("users/" + enc(ph) + "/banned", newVal ? "true" : "false", new Callback() {
+                                            @Override public void done(String r) {
+                                                loadUsers(rows, phones, ad);
+                                            }
+                                        });
+                                    }
+                                }).show();
+                    }
+                });
+            }
+        });
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showOwnerScreen(); }
+        });
+        root.addView(back);
+
+        act.setContentView(root);
+    }
+
+    private void loadUsers(final List<String> rows, final List<String> phones, final ArrayAdapter<String> ad) {
+        dbGet("users", new Callback() {
+            @Override public void done(String res) {
+                rows.clear(); phones.clear();
+                try {
+                    if (res != null && !res.equals("null")) {
+                        JSONObject obj = new JSONObject(res);
+                        Iterator<String> it = obj.keys();
+                        while (it.hasNext()) {
+                            String k = it.next();
+                            JSONObject u = obj.getJSONObject(k);
+                            String ph = u.optString("phone", k);
+                            boolean banned = u.optBoolean("banned", false);
+                            phones.add(ph);
+                            rows.add(ph + (banned ? " [محظور]" : " [نشط]"));
+                        }
+                    }
+                    ad.notifyDataSetChanged();
+                } catch (Exception e) {}
+            }
+        });
+    }
+
+    private void showOwnerTempNumbersScreen() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(COLOR_BG);
+        root.setPadding(30, 30, 30, 30);
+
+        Button bGen = new Button(act);
+        bGen.setText("توليد رقم وهمي");
+        bGen.setTextColor(Color.BLACK);
+        bGen.setBackground(roundBg(COLOR_GREEN, 40));
+        bGen.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final EditText e = new EditText(act);
+                e.setHint("الرقم (+...)");
+                new AlertDialog.Builder(act).setTitle("رقم وهمي جديد")
+                        .setView(e)
+                        .setPositiveButton("توليد", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                String num = e.getText().toString().trim();
+                                if (num.isEmpty()) return;
+                                final String id = "vn_" + System.currentTimeMillis();
+                                final String otp = String.valueOf(100000 + (int)(Math.random() * 900000));
+                                String json = "{\"number\":\"" + num + "\",\"otp\":\"" + otp + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
+                                dbPut("tempNumbers/" + id, json, new Callback() {
+                                    @Override public void done(String r) {
+                                        Toast.makeText(act, "الرمز: " + otp, Toast.LENGTH_LONG).show();
+                                    }
+                                });
+                            }
+                        }).show();
+            }
+        });
+        root.addView(bGen);
+
+        Button back = new Button(act);
+        back.setText("رجوع");
+        back.setTextColor(COLOR_TEXT);
+        back.setBackgroundColor(COLOR_BAR);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showOwnerScreen(); }
+        });
+        root.addView(back);
+
+        act.setContentView(root);
+    }
+
+    public interface Callback { void done(String response); }
+
+    private String enc(String s) {
+        try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
+    }
+
+    private void dbGet(final String path, final Callback cb) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String res = http("GET", path, null);
+                ui.post(new Runnable() { @Override public void run() { cb.done(res); } });
+            }
+        }).start();
+    }
+
+    private void dbPut(final String path, final String json, final Callback cb) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String res = http("PUT", path, json);
+                ui.post(new Runnable() { @Override public void run() { cb.done(res); } });
+            }
+        }).start();
+    }
+
+    private void dbPost(final String path, final String json, final Callback cb) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String res = http("POST", path, json);
+                ui.post(new Runnable() { @Override public void run() { cb.done(res); } });
+            }
+        }).start();
+    }
+
+    private String http(String method, String path, String body) {
+        try {
+            URL url = new URL(DB_URL + path + ".json");
+            HttpURLConnection c = (HttpURLConnection) url.openConnection();
+            c.setRequestMethod(method);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("Content-Type", "application/json");
+            if (body != null) {
+                c.setDoOutput(true);
+                OutputStream os = c.getOutputStream();
+                os.write(body.getBytes("UTF-8"));
+                os.close();
+            }
+            BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static final String[][] NUMBERS = {
+            {"نيجيريا", "+234", "أفريقيا", "20"}, {"تنزانيا", "+255", "أفريقيا", "22"},
+            {"زيمبابوي", "+263", "أفريقيا", "22"}, {"إثيوبيا", "+251", "أفريقيا", "24"},
+            {"المغرب", "+212", "أفريقيا", "24"}, {"السنغال", "+221", "أفريقيا", "24"},
+            {"السودان", "+249", "أفريقيا", "24"}, {"ليسوتو", "+266", "أفريقيا", "24"},
+            {"كينيا", "+254", "أفريقيا", "24"}, {"الجزائر", "+213", "أفريقيا", "24"},
+            {"مصر", "+20", "أفريقيا", "26"}, {"أوغندا", "+256", "أفريقيا", "26"},
+            {"جنوب أفريقيا", "+27", "أفريقيا", "26"}, {"مدغشقر", "+261", "أفريقيا", "28"},
+            {"زامبيا", "+260", "أفريقيا", "28"}, {"أنغولا", "+244", "أفريقيا", "30"},
+            {"غانا", "+233", "أفريقيا", "30"}, {"سريلانكا", "+94", "آسيا", "30"},
+            {"بوروندي", "+257", "أفريقيا", "30"}, {"سانت فنسنت", "+1 784", "الكاريبي", "30"},
+            {"إسواتيني", "+268", "أفريقيا", "30"}, {"تشاد", "+235", "أفريقيا", "32"},
+            {"بوتسوانا", "+267", "أفريقيا", "32"}, {"موريشيوس", "+230", "أفريقيا", "34"},
+            {"ساحل العاج", "+225", "أفريقيا", "34"}, {"الصومال", "+252", "أفريقيا", "34"},
+            {"جزر القمر", "+269", "أفريقيا", "34"}, {"جيبوتي", "+253", "أفريقيا", "36"},
+            {"ملاوي", "+265", "أفريقيا", "36"}, {"الغابون", "+241", "أفريقيا", "38"},
+            {"سيشيل", "+248", "أفريقيا", "40"}, {"موريتانيا", "+222", "أفريقيا", "40"},
+            {"برينسيب", "+239", "أفريقيا", "40"},
+            {"إندونيسيا", "+62", "آسيا", "20"}, {"ميانمار", "+95", "آسيا", "20"},
+            {"بنغلاديش", "+880", "آسيا", "20"}, {"الهند", "+91", "آسيا", "20"},
+            {"نيبال", "+977", "آسيا", "24"}, {"الصين", "+86", "آسيا", "24"},
+            {"اليمن", "+967", "آسيا", "24"}, {"سوريا", "+963", "آسيا", "24"},
+            {"أفغانستان", "+93", "آسيا", "24"}, {"باكستان", "+92", "آسيا", "24"},
+            {"إيران", "+98", "آسيا", "26"}, {"تايلاند", "+66", "آسيا", "30"},
+            {"الأردن", "+962", "آسيا", "32"}, {"أوزبكستان", "+998", "آسيا", "32"},
+            {"جورجيا", "+995", "آسيا", "34"}, {"كمبوديا", "+855", "آسيا", "34"},
+            {"ماليزيا", "+60", "آسيا", "34"}, {"إسرائيل", "+972", "آسيا", "34"},
+            {"اليابان", "+81", "آسيا", "36"}, {"الرأس الأخضر", "+238", "أفريقيا", "36"},
+            {"فيتنام", "+84", "آسيا", "36"}, {"المالديف", "+960", "آسيا", "38"},
+            {"تركيا", "+90", "آسيا", "38"}, {"هونغ كونغ", "+852", "آسيا", "40"},
+            {"السعودية", "+966", "آسيا", "41"}, {"كازاخستان", "+7", "آسيا", "43"},
+            {"منغوليا", "+976", "آسيا", "43"}, {"لبنان", "+961", "آسيا", "43"},
+            {"قيرغيزستان", "+996", "آسيا", "36"}, {"العراق", "+964", "آسيا", "42"},
+            {"بوتان", "+975", "آسيا", "42"}, {"تايوان", "+886", "آسيا", "42"},
+            {"عُمان", "+968", "آسيا", "42"}, {"فلسطين", "+970", "آسيا", "49"},
+            {"الإمارات", "+971", "آسيا", "52"}, {"قطر", "+974", "آسيا", "62"},
+            {"الكويت", "+965", "آسيا", "66"}, {"البحرين", "+973", "آسيا", "72"},
+            {"سنغافورة", "+65", "آسيا", "85"},
+            {"بريطانيا", "+44", "أوروبا", "28"}, {"بولندا", "+48", "أوروبا", "28"},
+            {"إيرلندا", "+353", "أوروبا", "32"}, {"النمسا", "+43", "أوروبا", "34"},
+            {"فنلندا", "+358", "أوروبا", "34"}, {"التشيك", "+420", "أوروبا", "34"},
+            {"كرواتيا", "+385", "أوروبا", "36"}, {"هولندا", "+31", "أوروبا", "40"},
+            {"فرنسا", "+33", "أوروبا", "43"}, {"اليونان", "+30", "أوروبا", "43"},
+            {"جرينلاند", "+299", "أوروبا", "43"}, {"إيطاليا", "+39", "أوروبا", "43"},
+            {"بلغاريا", "+359", "أوروبا", "43"}, {"إسبانيا", "+34", "أوروبا", "39"},
+            {"رومانيا", "+40", "أوروبا", "39"}, {"مالطا", "+356", "أوروبا", "39"},
+            {"ليتوانيا", "+370", "أوروبا", "42"}, {"سلوفينيا", "+386", "أوروبا", "42"},
+            {"ألمانيا", "+49", "أوروبا", "42"}, {"لوكسمبورغ", "+352", "أوروبا", "42"},
+            {"مولدوفا", "+373", "أوروبا", "49"}, {"أوكرانيا", "+380", "أوروبا", "56"},
+            {"روسيا", "+7", "أوروبا/آسيا", "56"}, {"سويسرا", "+41", "أوروبا", "59"},
+            {"النرويج", "+47", "أوروبا", "72"}, {"الدنمارك", "+45", "أوروبا", "82"},
+            {"بلجيكا", "+32", "أوروبا", "46"},
+            {"كندا", "+1", "أمريكا الشمالية", "20"}, {"الولايات المتحدة", "+1", "أمريكا الشمالية", "20"},
+            {"المكسيك", "+52", "أمريكا الشمالية", "24"}, {"جامايكا", "+1 876", "الكاريبي", "26"},
+            {"بورتوريكو", "+1 787", "الكاريبي", "28"}, {"كوبا", "+53", "الكاريبي", "30"},
+            {"ترينيداد", "+1 868", "الكاريبي", "32"}, {"سانت لوسيا", "+1 758", "الكاريبي", "32"},
+            {"كوستاريكا", "+506", "أمريكا الوسطى", "32"}, {"غرينادا", "+1 473", "الكاريبي", "34"},
+            {"دومينيكا", "+1 767", "الكاريبي", "34"}, {"الباهاماس", "+1 242", "الكاريبي", "36"},
+            {"بنما", "+507", "أمريكا الوسطى", "38"}, {"هندوراس", "+504", "أمريكا الوسطى", "40"},
+            {"غواتيمالا", "+502", "أمريكا الوسطى", "41"}, {"هايتي", "+509", "الكاريبي", "43"},
+            {"بليز", "+501", "أمريكا الوسطى", "43"}, {"جزر كايمان", "+1 345", "الكاريبي", "43"},
+            {"نيكاراغوا", "+505", "أمريكا الوسطى", "43"}, {"أنغويلا", "+1 264", "الكاريبي", "43"},
+            {"السلفادور", "+503", "أمريكا الوسطى", "43"},
+            {"كولومبيا", "+57", "أمريكا الجنوبية", "20"}, {"تشيلي", "+56", "أمريكا الجنوبية", "22"},
+            {"الإكوادور", "+593", "أمريكا الجنوبية", "24"}, {"البرازيل", "+55", "أمريكا الجنوبية", "28"},
+            {"الأرجنتين", "+54", "أمريكا الجنوبية", "34"}, {"غيانا", "+592", "أمريكا الجنوبية", "34"},
+            {"فنزويلا", "+58", "أمريكا الجنوبية", "38"}, {"باراغواي", "+595", "أمريكا الجنوبية", "38"},
+            {"بيرو", "+51", "أمريكا الجنوبية", "38"}, {"بوليفيا", "+591", "أمريكا الجنوبية", "40"},
+            {"سورينام", "+597", "أمريكا الجنوبية", "43"},
+            {"جزر سليمان", "+677", "أوقيانوسيا", "36"}, {"تونغا", "+676", "أوقيانوسيا", "38"},
+            {"فيجي", "+679", "أوقيانوسيا", "40"}, {"أستراليا", "+61", "أوقيانوسيا", "46"},
+            {"نيوزيلندا", "+64", "أوقيانوسيا", "46"}
+    };
+
+    private static final String[][] ACCOUNTS = {
+            {"واتساب 2026-2024", "واتساب", "5"}, {"واتساب 2023-2021", "واتساب", "10"},
+            {"واتساب 2020", "واتساب", "15"}, {"واتساب 2019", "واتساب", "20"},
+            {"واتساب 2018", "واتساب", "25"}, {"واتساب 2017", "واتساب", "30"},
+            {"واتساب 2016", "واتساب", "40"}, {"واتساب 2015", "واتساب", "50"},
+            {"واتساب 2014", "واتساب", "60"}, {"واتساب 2013", "واتساب", "80"},
+            {"واتساب 2012", "واتساب", "150"}, {"واتساب 2011", "واتساب", "300"},
+            {"واتساب 2010", "واتساب", "700"},
+            {"تيليجرام 2026-2024", "تيليجرام", "10"}, {"تيليجرام 2023-2021", "تيليجرام", "30"},
+            {"تيليجرام 2020", "تيليجرام", "45"}, {"تيليجرام 2019", "تيليجرام", "60"},
+            {"تيليجرام 2018", "تيليجرام", "75"}, {"تيليجرام 2017", "تيليجرام", "90"},
+            {"تيليجرام 2016", "تيليجرام", "120"}, {"تيليجرام 2015", "تيليجرام", "150"},
+            {"تيليجرام 2014", "تيليجرام", "180"}
+    };
+}
