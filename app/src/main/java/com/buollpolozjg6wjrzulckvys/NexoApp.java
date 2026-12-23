@@ -1709,7 +1709,7 @@ public class NexoApp {
             result.removeAllViews();
             if(!username.matches("[a-z0-9_]{3,24}")){result.addView(pageText("اكتب اسم مستخدم صحيحًا من 3 إلى 24 حرفًا."));return;}
             result.addView(pageText("جارٍ البحث..."));
-            dbGet("users/"+enc(username),new Callback(){@Override public void done(String res){
+            findUserProfile(username,new Callback(){@Override public void done(String res){
                 result.removeAllViews();
                 try{
                     if(res==null||"null".equals(res)){result.addView(pageText("لم نعثر على @"+username));return;}
