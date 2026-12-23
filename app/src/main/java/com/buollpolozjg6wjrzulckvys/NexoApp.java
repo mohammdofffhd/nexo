@@ -1728,7 +1728,7 @@ public class NexoApp {
         if(username.equals(currentPhone)){Toast.makeText(act,"هذا حسابك أنت",Toast.LENGTH_SHORT).show();return;}
         final String left=currentPhone.compareTo(username)<0?currentPhone:username;
         final String right=currentPhone.compareTo(username)<0?username:currentPhone;
-        final String chatId="p_"+enc(left)+"_"+enc(right);
+        final String chatId="nexo_dm_v2_"+enc(left)+"_"+enc(right);
         dbGet("users/"+enc(username),new Callback(){@Override public void done(String profile){
             if(profile==null||"null".equals(profile)){Toast.makeText(act,"هذا المستخدم غير موجود",Toast.LENGTH_SHORT).show();return;}
             dbGet("chats/"+chatId,new Callback(){@Override public void done(String existing){
