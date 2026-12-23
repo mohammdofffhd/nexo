@@ -104,6 +104,68 @@ public class NexoApp {
         }
     }
 
+
+    // التحقق من وجود إصدار أحدث منشور على GitHub
+    private void checkForUpdates() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                HttpURLConnection connection = null;
+                try {
+                    URL url = new URL("https://api.github.com/repos/mohammdofffhd/nexo/releases?per_page=1");
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(10000);
+                    connection.setRequestProperty("Accept", "application/vnd.github+json");
+                    connection.setRequestProperty("User-Agent", "Nexo-Android-App");
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"));
+                    StringBuilder body = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                    reader.close();
+                    org.json.JSONArray releases = new org.json.JSONArray(body.toString());
+                    if (releases.length() == 0) return;
+                    JSONObject release = releases.getJSONObject(0);
+                    String tag = release.optString("tag_name", "");
+                    String releaseUrl = release.optString("html_url", "");
+                    String digits = tag.replaceAll("[^0-9]", "");
+                    if (digits.isEmpty() || releaseUrl.isEmpty()) return;
+                    long latestVersion = Long.parseLong(digits);
+                    long installedVersion = 1;
+                    try {
+                        installedVersion = act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionCode;
+                    } catch (Exception ignored) { }
+                    if (latestVersion > installedVersion) {
+                        final String targetUrl = releaseUrl;
+                        final String releaseName = release.optString("name", tag);
+                        act.runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                if (act.isFinishing()) return;
+                                new AlertDialog.Builder(act)
+                                    .setTitle("تحديث جديد من Nexo")
+                                    .setMessage("يتوفر إصدار أحدث: " + releaseName + "\nافتح صفحة التحديث لتنزيل النسخة الجديدة.")
+                                    .setNegativeButton("لاحقاً", null)
+                                    .setPositiveButton("عرض التحديث", new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface dialog, int which) {
+                                            try {
+                                                act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)));
+                                            } catch (Exception e) {
+                                                Toast.makeText(act, "تعذر فتح صفحة التحديث", Toast.LENGTH_SHORT).show();
+                                            }
+                                        }
+                                    }).show();
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                    // فشل الاتصال لا يمنع تشغيل التطبيق
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            }
+        }).start();
+    }
+
     private void routeIncomingLink() {
         Uri data=act.getIntent()==null?null:act.getIntent().getData();
         if(data==null || !"nexo".equals(data.getScheme())) return;
@@ -161,6 +223,7 @@ public class NexoApp {
                 }
                 showWhatsAppHome();
                 routeIncomingLink();
+                checkForUpdates();
             }
         });
     }
