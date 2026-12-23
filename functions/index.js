@@ -79,6 +79,19 @@ exports.registerUsername = onCall({ enforceAppCheck: true, maxInstances: 10 }, a
   const deviceId = request.data && request.data.deviceId;
   validateInput(username, password, deviceId);
 
+  const usernameRef = db.collection("usernames").doc(username);
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.get(usernameRef);
+    if (existing.exists) {
+      throw new HttpsError("already-exists", "اسم المستخدم مستخدم بالفعل");
+    }
+    tx.create(usernameRef, {
+      username,
+      status: "provisioning",
+      createdAt: FieldValue.serverTimestamp()
+    });
+  });
+
   let user;
   try {
     user = await getAuth().createUser({
@@ -88,6 +101,7 @@ exports.registerUsername = onCall({ enforceAppCheck: true, maxInstances: 10 }, a
       disabled: false
     });
   } catch (e) {
+    await usernameRef.delete().catch(() => {});
     if (e.code === "auth/email-already-exists") {
       throw new HttpsError("already-exists", "اسم المستخدم مستخدم بالفعل");
     }
@@ -95,11 +109,7 @@ exports.registerUsername = onCall({ enforceAppCheck: true, maxInstances: 10 }, a
   }
 
   try {
-    await db.collection("usernames").doc(username).create({
-      uid: user.uid,
-      username,
-      createdAt: FieldValue.serverTimestamp()
-    });
+    await usernameRef.update({ uid: user.uid, status: "active" });
     await claimDevice(user.uid, username, deviceId);
     const result = await passwordSignIn(username, password);
     return {
@@ -111,7 +121,8 @@ exports.registerUsername = onCall({ enforceAppCheck: true, maxInstances: 10 }, a
     };
   } catch (e) {
     await getAuth().deleteUser(user.uid).catch(() => {});
-    await db.collection("usernames").doc(username).delete().catch(() => {});
+    await usernameRef.delete().catch(() => {});
+    await db.collection("deviceLocks").doc(user.uid).delete().catch(() => {});
     if (e instanceof HttpsError) throw e;
     throw new HttpsError("internal", "تعذر إكمال إنشاء الحساب");
   }
@@ -127,7 +138,7 @@ exports.loginUsername = onCall({ enforceAppCheck: true, maxInstances: 20 }, asyn
   try {
     await claimDevice(result.localId, username, deviceId);
   } catch (e) {
-    await getAuth().revokeRefreshTokens(result.localId).catch(() => {});
+    // Reject the new device without revoking the legitimate device session.
     if (e instanceof HttpsError) throw e;
     throw new HttpsError("permission-denied", "تعذر اعتماد هذا الجهاز");
   }
