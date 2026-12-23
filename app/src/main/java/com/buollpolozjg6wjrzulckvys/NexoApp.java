@@ -1602,6 +1602,88 @@ public class NexoApp {
             else {if(telegram.isEmpty()){Toast.makeText(act,"البائع لم يضف تيليجرام",Toast.LENGTH_SHORT).show();return;}try{act.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/"+telegram.replace("@",""))));}catch(Exception e){Toast.makeText(act,"تعذر فتح تيليجرام",Toast.LENGTH_SHORT).show();}}
         }}).show();
     }
+    private void showUserSearchDialog() {
+        final EditText query = new EditText(act);
+        query.setSingleLine(true);
+        query.setHint("@username");
+        query.setTextColor(COLOR_TEXT);
+        new AlertDialog.Builder(act).setTitle("البحث عن مستخدم").setMessage("اكتب اسم المستخدم بدون @")
+            .setView(query).setNegativeButton("إلغاء", null)
+            .setPositiveButton("بحث", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    final String username = query.getText().toString().trim().replace("@", "").toLowerCase(java.util.Locale.US);
+                    if (!username.matches("[a-z0-9_]{3,24}")) {
+                        Toast.makeText(act, "اسم المستخدم غير صحيح", Toast.LENGTH_SHORT).show(); return;
+                    }
+                    dbGet("users/" + enc(username), new Callback() {
+                        @Override public void done(String res) {
+                            try {
+                                if (res == null || res.equals("null")) {
+                                    Toast.makeText(act, "لم يتم العثور على المستخدم", Toast.LENGTH_SHORT).show(); return;
+                                }
+                                JSONObject user = new JSONObject(res);
+                                final String display = user.optString("name", username);
+                                new AlertDialog.Builder(act).setTitle(display).setMessage("@" + username + "\n" + user.optString("status", "متاح"))
+                                    .setPositiveButton("مراسلة", new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface dialog, int which) {
+                                            final String other = username;
+                                            final String chatId = "p_" + (currentPhone.compareTo(other) < 0 ? enc(currentPhone) + "_" + enc(other) : enc(other) + "_" + enc(currentPhone));
+                                            JSONObject chat = new JSONObject();
+                                            try { chat.put("type","private"); chat.put("title",display); chat.put("createdBy",currentPhone); chat.put("createdAt",System.currentTimeMillis()); } catch(Exception ignored) {}
+                                            dbPut("chats/" + chatId, chat.toString(), new Callback() {
+                                                @Override public void done(String r) {
+                                                    dbPut("members/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
+                                                        @Override public void done(String mine) {
+                                                            dbPut("members/" + chatId + "/" + enc(other), "true", new Callback() {
+                                                                @Override public void done(String theirs) { showChatRoom(chatId, display); }
+                                                            });
+                                                        }
+                                                    });
+                                                }
+                                            });
+                                        }
+                                    }).setNegativeButton("إغلاق", null).show();
+                            } catch(Exception ex) { Toast.makeText(act, "تعذر قراءة الحساب", Toast.LENGTH_SHORT).show(); }
+                        }
+                    });
+                }
+            }).show();
+    }
+
+
+    private void contactStoreSeller(final String product) {
+        final String saved = prefs.getString("store_seller_nexo", "").trim();
+        if (!saved.isEmpty()) {
+            openStorePrivateChat(saved, product);
+            return;
+        }
+        final EditText account = new EditText(act);
+        account.setSingleLine(true);
+        account.setInputType(InputType.TYPE_CLASS_PHONE);
+        account.setHint("اسم مستخدم البائع في Nexo");
+        account.setTextColor(COLOR_TEXT);
+        account.setHintTextColor(COLOR_SUB);
+        account.setPadding(22, 14, 22, 14);
+        new AlertDialog.Builder(act)
+                .setTitle("حساب البائع على Nexo")
+                .setMessage("أدخل اسم مستخدم البائع في Nexo. ستُفتح محادثة داخل التطبيق.")
+                .setView(account)
+                .setPositiveButton("حفظ وفتح المحادثة", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        String number = account.getText().toString().trim().replace("@", "").toLowerCase(java.util.Locale.US);
+                        if (!number.matches("[a-z0-9_]{3,24}") || number.equals(currentPhone)) {
+                            Toast.makeText(act, "أدخل اسم مستخدم Nexo صحيحاً ومختلفاً عن حسابك", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        prefs.edit().putString("store_seller_nexo", number).apply();
+                        openStorePrivateChat(number, product);
+                    }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+
     private void showMyStoreScreen() {
         final LinearLayout root=pageRoot("متجري","واجهة متجرك العامة · @"+currentPhone);
         TextView link=pageText("رابط متجرك: nexo://store/"+currentPhone); link.setTextColor(COLOR_PURPLE_LIGHT); root.addView(link);
