@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All identity/device-lock records are server-managed only.
+    match /usernames/{username} {
+      allow read, write: if false;
+    }
+    match /deviceLocks/{uid} {
+      allow read, write: if false;
+    }
+    // Add explicit, UID-scoped rules for application data before enabling it.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
