@@ -10,6 +10,16 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.media.MediaRecorder;
+import android.media.MediaPlayer;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
+import android.util.Base64;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -63,6 +73,10 @@ public class NexoApp {
     private String currentStatus = "متاح";
     private String appName = "Nexo";
     private String pendingMediaChatId = null;
+    private MediaRecorder voiceRecorder;
+    private File voiceFile;
+    private boolean recordingVoice = false;
+    private String activeVoiceChat = null;
 
     public NexoApp(Activity activity) {
         this.act = activity;
@@ -1177,7 +1191,23 @@ public class NexoApp {
         send.setBackgroundColor(Color.TRANSPARENT);
         bottom.addView(send);
 
+        Button voice = new Button(act);
+        voice.setText("🎙️");
+        voice.setTextColor(COLOR_GREEN);
+        voice.setBackgroundColor(Color.TRANSPARENT);
+        bottom.addView(voice);
+        voice.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleVoiceRecording(chatId, voice, msgs, ad); }
+        });
         root.addView(bottom);
+
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position >= 0 && position < msgs.size() && msgs.get(position).startsWith("VOICE:")) {
+                    playVoiceMessage(msgs.get(position).substring(6));
+                }
+            }
+        });
 
         send.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1212,6 +1242,102 @@ public class NexoApp {
         });
 
         act.setContentView(root);
+    }
+
+
+    private void toggleVoiceRecording(final String chatId, final Button button, final List<String> msgs, final ArrayAdapter<String> ad) {
+        if (recordingVoice) {
+            stopAndSendVoice(chatId, button, msgs, ad);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23 && act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            activeVoiceChat = chatId;
+            act.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7002);
+            Toast.makeText(act, "اسمح باستخدام الميكروفون ثم اضغط 🎙️ مرة أخرى", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            voiceFile = new File(act.getCacheDir(), "voice_" + System.currentTimeMillis() + ".m4a");
+            voiceRecorder = new MediaRecorder();
+            voiceRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            voiceRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            voiceRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            voiceRecorder.setAudioEncodingBitRate(48000);
+            voiceRecorder.setAudioSamplingRate(22050);
+            voiceRecorder.setOutputFile(voiceFile.getAbsolutePath());
+            voiceRecorder.prepare();
+            voiceRecorder.start();
+            recordingVoice = true;
+            button.setText("■");
+            Toast.makeText(act, "بدأ التسجيل… اضغط ■ للإرسال", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            recordingVoice = false;
+            if (voiceRecorder != null) { try { voiceRecorder.release(); } catch(Exception ignored){} voiceRecorder=null; }
+            Toast.makeText(act, "تعذر بدء التسجيل. تحقق من الميكروفون.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void stopAndSendVoice(final String chatId, final Button button, final List<String> msgs, final ArrayAdapter<String> ad) {
+        try {
+            voiceRecorder.stop();
+            voiceRecorder.release();
+            voiceRecorder = null;
+            recordingVoice = false;
+            button.setText("🎙️");
+            if (voiceFile == null || !voiceFile.exists() || voiceFile.length() < 100) {
+                Toast.makeText(act, "التسجيل قصير جدًا", Toast.LENGTH_SHORT).show(); return;
+            }
+            if (voiceFile.length() > 700000) {
+                Toast.makeText(act, "الرسالة طويلة جدًا؛ سجّل مقطعًا أقصر", Toast.LENGTH_LONG).show(); voiceFile.delete(); return;
+            }
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            FileInputStream in = new FileInputStream(voiceFile);
+            byte[] buffer = new byte[8192]; int n;
+            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            in.close();
+            final String encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            checkChatMembership(chatId, new Callback() {
+                @Override public void done(String allowed) {
+                    if (!"true".equals(allowed)) { Toast.makeText(act,"لم تعد عضوًا في المحادثة",Toast.LENGTH_SHORT).show(); return; }
+                    try {
+                        JSONObject message = new JSONObject();
+                        message.put("sender", currentName + " (" + currentPhone + ")");
+                        message.put("senderPhone", currentPhone);
+                        message.put("text", "🎙️ رسالة صوتية");
+                        message.put("voiceBase64", encoded);
+                        message.put("voiceMime", "audio/mp4");
+                        message.put("time", System.currentTimeMillis());
+                        dbPost("messages/" + chatId, message.toString(), new Callback() {
+                            @Override public void done(String result) {
+                                Toast.makeText(act, result == null ? "تعذر إرسال التسجيل" : "تم إرسال الرسالة الصوتية", Toast.LENGTH_SHORT).show();
+                                loadMessages(chatId, msgs, ad);
+                                if (voiceFile != null) voiceFile.delete();
+                            }
+                        });
+                    } catch(Exception e) { Toast.makeText(act,"تعذر تجهيز التسجيل",Toast.LENGTH_SHORT).show(); }
+                }
+            });
+        } catch(Exception e) {
+            recordingVoice = false;
+            if (voiceRecorder != null) { try { voiceRecorder.release(); } catch(Exception ignored){} voiceRecorder=null; }
+            button.setText("🎙️");
+            Toast.makeText(act, "فشل التسجيل؛ حاول مرة أخرى", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void playVoiceMessage(final String encoded) {
+        try {
+            byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+            final File f = new File(act.getCacheDir(), "play_voice_" + System.currentTimeMillis() + ".m4a");
+            FileOutputStream out = new FileOutputStream(f); out.write(bytes); out.close();
+            final MediaPlayer player = new MediaPlayer();
+            player.setDataSource(f.getAbsolutePath());
+            player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(MediaPlayer mp) { mp.release(); f.delete(); }
+            });
+            player.prepare();
+            player.start();
+        } catch(Exception e) { Toast.makeText(act,"تعذر تشغيل الرسالة الصوتية",Toast.LENGTH_SHORT).show(); }
     }
 
     private void showAttachDialog(final String chatId) {
@@ -1421,7 +1547,8 @@ public class NexoApp {
                         Iterator<String> it = o.keys();
                         while (it.hasNext()) {
                             JSONObject m = o.getJSONObject(it.next());
-                            msgs.add(m.optString("sender") + ": " + m.optString("text"));
+                            if (m.has("voiceBase64")) msgs.add("VOICE:" + m.optString("voiceBase64"));
+                            else msgs.add(m.optString("sender") + ": " + m.optString("text"));
                         }
                     }
                     ad.notifyDataSetChanged();
