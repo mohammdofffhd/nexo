@@ -1629,11 +1629,125 @@ public class NexoApp {
         }
     }
 
+
+    private void showUserSearchDialog() {
+        final EditText query = new EditText(act);
+        query.setSingleLine(true);
+        query.setHint("@username");
+        query.setTextColor(COLOR_TEXT);
+        new AlertDialog.Builder(act).setTitle("البحث عن مستخدم").setMessage("اكتب اسم المستخدم بدون @")
+            .setView(query).setNegativeButton("إلغاء", null)
+            .setPositiveButton("بحث", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    final String username = query.getText().toString().trim().replace("@", "").toLowerCase(java.util.Locale.US);
+                    if (!username.matches("[a-z0-9_]{3,24}")) {
+                        Toast.makeText(act, "اسم المستخدم غير صحيح", Toast.LENGTH_SHORT).show(); return;
+                    }
+                    dbGet("users/" + enc(username), new Callback() {
+                        @Override public void done(String res) {
+                            try {
+                                if (res == null || res.equals("null")) {
+                                    Toast.makeText(act, "لم يتم العثور على المستخدم", Toast.LENGTH_SHORT).show(); return;
+                                }
+                                JSONObject user = new JSONObject(res);
+                                final String display = user.optString("name", username);
+                                new AlertDialog.Builder(act).setTitle(display).setMessage("@" + username + "\n" + user.optString("status", "متاح"))
+                                    .setPositiveButton("مراسلة", new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface dialog, int which) {
+                                            final String other = username;
+                                            final String chatId = "p_" + (currentPhone.compareTo(other) < 0 ? enc(currentPhone) + "_" + enc(other) : enc(other) + "_" + enc(currentPhone));
+                                            JSONObject chat = new JSONObject();
+                                            try { chat.put("type","private"); chat.put("title",display); chat.put("createdBy",currentPhone); chat.put("createdAt",System.currentTimeMillis()); } catch(Exception ignored) {}
+                                            dbPut("chats/" + chatId, chat.toString(), new Callback() {
+                                                @Override public void done(String r) {
+                                                    dbPut("members/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
+                                                        @Override public void done(String mine) {
+                                                            dbPut("members/" + chatId + "/" + enc(other), "true", new Callback() {
+                                                                @Override public void done(String theirs) { showChatRoom(chatId, display); }
+                                                            });
+                                                        }
+                                                    });
+                                                }
+                                            });
+                                        }
+                                    }).setNegativeButton("إغلاق", null).show();
+                            } catch(Exception ex) { Toast.makeText(act, "تعذر قراءة الحساب", Toast.LENGTH_SHORT).show(); }
+                        }
+                    });
+                }
+            }).show();
+    }
+
+    private void showMyStoreScreen() {
+        final LinearLayout root = pageRoot("متجري", "أنشئ عروضك وتابع المنتجات التي نشرتها باسم @" + currentPhone);
+        Button add = pageButton("＋ إضافة منتج جديد");
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final LinearLayout form = new LinearLayout(act);
+                form.setOrientation(LinearLayout.VERTICAL);
+                final EditText title = new EditText(act); title.setHint("اسم المنتج أو الخدمة");
+                final EditText description = new EditText(act); description.setHint("الوصف والتفاصيل");
+                final EditText price = new EditText(act); price.setHint("السعر");
+                form.addView(title); form.addView(description); form.addView(price);
+                new AlertDialog.Builder(act).setTitle("إضافة إلى متجري").setView(form)
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("نشر", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) {
+                            String t=title.getText().toString().trim(), desc=description.getText().toString().trim(), p=price.getText().toString().trim();
+                            if(t.isEmpty() || desc.isEmpty() || p.isEmpty()) { Toast.makeText(act,"أكمل بيانات المنتج",Toast.LENGTH_SHORT).show(); return; }
+                            try {
+                                JSONObject item=new JSONObject(); item.put("seller",currentPhone); item.put("sellerName",currentName);
+                                item.put("title",t); item.put("description",desc); item.put("price",p); item.put("createdAt",System.currentTimeMillis());
+                                dbPost("storeListings",item.toString(),new Callback(){ @Override public void done(String r) {
+                                    Toast.makeText(act,r==null?"تعذر نشر المنتج":"تم نشر المنتج في متجرك",Toast.LENGTH_SHORT).show(); showMyStoreScreen();
+                                }});
+                            } catch(Exception ex) { Toast.makeText(act,"تعذر تجهيز المنتج",Toast.LENGTH_SHORT).show(); }
+                        }
+                    }).show();
+            }
+        });
+        root.addView(add);
+        final LinearLayout list = new LinearLayout(act); list.setOrientation(LinearLayout.VERTICAL); root.addView(list);
+        dbGet("storeListings", new Callback() {
+            @Override public void done(String res) {
+                list.removeAllViews();
+                try {
+                    if(res!=null && !res.equals("null")) {
+                        JSONObject all=new JSONObject(res); Iterator<String> it=all.keys();
+                        while(it.hasNext()) {
+                            JSONObject item=all.optJSONObject(it.next()); if(item==null || !currentPhone.equals(item.optString("seller"))) continue;
+                            LinearLayout card=new LinearLayout(act); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(14,10,14,10); card.setBackground(roundBg(COLOR_BAR,14));
+                            TextView t=pageText(item.optString("title")); t.setTypeface(null,Typeface.BOLD);
+                            TextView p=pageText("السعر: "+item.optString("price")); p.setTextColor(COLOR_GREEN);
+                            TextView desc=pageText(item.optString("description"));
+                            card.addView(t); card.addView(p); card.addView(desc); list.addView(card);
+                        }
+                    }
+                } catch(Exception ignored) {}
+                if(list.getChildCount()==0) list.addView(pageText("لم تنشر منتجات بعد. أضف أول منتج إلى متجرك."));
+            }
+        });
+        addBack(root); act.setContentView(root);
+    }
+
     private void showSettingsScreen() {
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(COLOR_BG);
         root.setPadding(30, 30, 30, 30);
+
+        TextView account = pageText("الحساب: @" + currentPhone);
+        account.setTextColor(COLOR_GREEN);
+        root.addView(account);
+        Button profile = pageButton("تعديل الاسم والنبذة");
+        profile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showEditProfileDialog(); } });
+        root.addView(profile);
+        Button password = pageButton("تغيير كلمة المرور");
+        password.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showChangePasswordDialog(); } });
+        root.addView(password);
+        Button myStore = pageButton("إدارة متجري");
+        myStore.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showMyStoreScreen(); } });
+        root.addView(myStore);
 
         TextView tv = new TextView(act);
         tv.setText("الإعدادات");
