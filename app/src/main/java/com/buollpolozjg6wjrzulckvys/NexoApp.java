@@ -1074,7 +1074,8 @@ public class NexoApp {
         final EditText e = new EditText(act);
         e.setHint("الاسم");
         final EditText eLink = new EditText(act);
-        eLink.setHint("رابط اختياري");
+        eLink.setHint("سيتم إنشاء رابط دعوة تلقائي للمجموعة");
+        eLink.setEnabled(false);
         l.addView(e); l.addView(eLink);
 
         new AlertDialog.Builder(act).setTitle(type.equals("group") ? "مجموعة جديدة" : "قناة جديدة")
@@ -1580,7 +1581,6 @@ public class NexoApp {
 
     private void showStoreScreen() {
         final LinearLayout root=pageRoot("متاجر Nexo","اكتشف منتجات وخدمات المستخدمين");
-        final EditText search=new EditText(act);search.setSingleLine(true);search.setHint("ابحث عن منتج أو اسم متجر");search.setTextColor(COLOR_TEXT);search.setHintTextColor(COLOR_SUB);search.setBackground(roundBg(COLOR_BAR,18));root.addView(search);
         final LinearLayout list=new LinearLayout(act);list.setOrientation(LinearLayout.VERTICAL);root.addView(list);
         dbGet("storeListings",new Callback(){@Override public void done(String res){list.removeAllViews();try{if(res!=null&&!"null".equals(res)){JSONObject all=new JSONObject(res);Iterator<String>it=all.keys();while(it.hasNext()){JSONObject item=all.optJSONObject(it.next());if(item==null)continue;final String seller=item.optString("seller");LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(16,12,16,12);card.setBackground(roundBg(COLOR_BAR,18));TextView title=pageText(item.optString("title","منتج"));title.setTypeface(null,Typeface.BOLD);TextView price=pageText("السعر: "+item.optString("price","غير محدد"));price.setTextColor(COLOR_PURPLE_LIGHT);TextView who=pageText("المتجر: @"+seller+" · "+item.optString("sellerName",""));TextView desc=pageText(item.optString("description",""));card.addView(title);card.addView(price);card.addView(who);card.addView(desc);card.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showStorefront(seller);}});list.addView(card,new LinearLayout.LayoutParams(-1,-2));}}}catch(Exception ignored){}if(list.getChildCount()==0)list.addView(pageText("لا توجد منتجات منشورة بعد."));}});
         Button mine=pageButton("افتح متجري");mine.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showMyStoreScreen();}});root.addView(mine);addBack(root);act.setContentView(root);
