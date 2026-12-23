@@ -710,7 +710,7 @@ public class NexoApp {
     private void checkChatMembership(final String chatId, final Callback cb) {
         dbGet("members/" + chatId + "/" + enc(currentPhone), new Callback() {
             @Override public void done(String res) {
-                cb.done(String.valueOf("true".equalsIgnoreCase(res == null ? "" : res.trim())));
+                cb.done("true".equalsIgnoreCase(res == null ? "" : res.trim()));
             }
         });
     }
@@ -751,7 +751,7 @@ public class NexoApp {
         new AlertDialog.Builder(act).setTitle("محادثة خاصة").setView(e)
                 .setPositiveButton("بدء", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        String other = e.getText().toString().trim().replace(" ", "").replace("-", "");
+                        final String other = e.getText().toString().trim().replace(" ", "").replace("-", "");
                         if (other.isEmpty()) return;
                         final String id = "p_" + (currentPhone.compareTo(other) < 0 ? currentPhone + "_" + other : other + "_" + currentPhone);
                         String json = "{\"type\":\"private\",\"title\":\"محادثة مع " + other + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
