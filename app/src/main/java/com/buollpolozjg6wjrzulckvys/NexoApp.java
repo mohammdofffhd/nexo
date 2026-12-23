@@ -1121,12 +1121,24 @@ public class NexoApp {
     private void showChatRoom(final String chatId, final String titleStr) {
         checkChatMembership(chatId, new Callback() {
             @Override public void done(String allowed) {
-                if (!"true".equals(allowed)) {
-                    Toast.makeText(act, "ليس لديك صلاحية الوصول لهذه المحادثة", Toast.LENGTH_LONG).show();
-                    showWhatsAppHome();
-                    return;
-                }
-                showChatRoomAuthorized(chatId, titleStr);
+                if ("true".equals(allowed)) { showChatRoomAuthorized(chatId,titleStr); return; }
+                dbGet("chats/"+chatId,new Callback(){@Override public void done(String raw){
+                    try {
+                        if(raw==null||"null".equals(raw)){Toast.makeText(act,"المحادثة غير موجودة",Toast.LENGTH_SHORT).show();showWhatsAppHome();return;}
+                        JSONObject chat=new JSONObject(raw);
+                        String a=chat.optString("userA",""), b=chat.optString("userB","");
+                        boolean participant=currentPhone.equals(a)||currentPhone.equals(b);
+                        if(participant && "private".equals(chat.optString("type"))){
+                            dbPut("members/"+chatId+"/"+enc(currentPhone),"true",new Callback(){@Override public void done(String saved){
+                                if(saved==null||saved.contains("error")){Toast.makeText(act,"تعذر تسجيل عضويتك: "+saved,Toast.LENGTH_LONG).show();return;}
+                                showChatRoomAuthorized(chatId,titleStr);
+                            }});
+                        } else {
+                            Toast.makeText(act,"لا يمكن الوصول لهذه الدردشة: حسابك ليس ضمن أعضائها",Toast.LENGTH_LONG).show();
+                            showWhatsAppHome();
+                        }
+                    } catch(Exception e){Toast.makeText(act,"تعذر التحقق من صلاحية الدردشة",Toast.LENGTH_SHORT).show();}
+                }});
             }
         });
     }
