@@ -634,7 +634,7 @@ public class NexoApp {
 
     private void publishStatus(String kind,String text,String media){try{JSONObject status=new JSONObject();status.put("owner",currentPhone);status.put("name",currentName);status.put("kind",kind);status.put("text",text);status.put("mediaBase64",media);status.put("createdAt",System.currentTimeMillis());dbPost("statuses",status.toString(),new Callback(){@Override public void done(String r){if(r==null||r.contains("error")){Toast.makeText(act,"تعذر نشر الحالة: "+r,Toast.LENGTH_LONG).show();}else{Toast.makeText(act,"تم نشر الحالة",Toast.LENGTH_SHORT).show();showUpdatesScreen();}}});}catch(Exception e){Toast.makeText(act,"تعذر تجهيز الحالة",Toast.LENGTH_SHORT).show();}}
 
-    private void playStatusVideo(String encoded){try{byte[] data=Base64.decode(encoded,Base64.DEFAULT);File file=new File(act.getCacheDir(),"nexo_status_"+System.currentTimeMillis()+".mp4");FileOutputStream out=new FileOutputStream(file);out.write(data);out.close();Intent view=new Intent(Intent.ACTION_VIEW);view.setDataAndType(androidx.core.content.FileProvider.getUriForFile(act,act.getPackageName()+".fileprovider",file),"video/mp4");view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);act.startActivity(view);}catch(Exception e){Toast.makeText(act,"تعذر تشغيل الفيديو",Toast.LENGTH_SHORT).show();}}
+    private void playStatusVideo(String encoded){try{byte[] data=Base64.decode(encoded,Base64.DEFAULT);File file=new File(act.getCacheDir(),"nexo_status_"+System.currentTimeMillis()+".mp4");FileOutputStream out=new FileOutputStream(file);out.write(data);out.close();android.widget.VideoView player=new android.widget.VideoView(act);player.setVideoPath(file.getAbsolutePath());new AlertDialog.Builder(act).setTitle("حالة فيديو").setView(player).setPositiveButton("إغلاق",null).show();player.start();}catch(Exception e){Toast.makeText(act,"تعذر تشغيل الفيديو",Toast.LENGTH_SHORT).show();}}
     private void showCommunitiesScreen() {
         final LinearLayout root=pageRoot("المجموعات","أنشئ مجموعاتك وشارك رابط الدعوة");
         Button group=pageButton("＋ إنشاء مجموعة جديدة");group.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){promptCreateChat("group");}});root.addView(group);
@@ -1475,33 +1475,24 @@ public class NexoApp {
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == 6001 && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-            String uri = data.getData().toString();
-            if (pendingMediaChatId != null) {
-                final String chatId = pendingMediaChatId;
-                final String mediaUri = uri;
-                checkChatMembership(chatId, new Callback() {
-                    @Override public void done(String allowed) {
-                        if (!"true".equals(allowed)) {
-                            Toast.makeText(act, "لم تعد عضوًا في هذه المحادثة", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        try {
-                            JSONObject message = new JSONObject();
-                            message.put("sender", currentName + " (" + currentPhone + ")");
-                            message.put("senderPhone", currentPhone);
-                            message.put("text", "[مرفق] " + mediaUri);
-                            message.put("time", System.currentTimeMillis());
-                            dbPost("messages/" + chatId, message.toString(), new Callback() {
-                                @Override public void done(String r) {
-                                    Toast.makeText(act, r == null ? "تعذر إرسال المرفق" : "تم إرسال المرفق", Toast.LENGTH_SHORT).show();
-                                }
-                            });
-                        } catch (Exception e) { }
-                    }
-                });
-                pendingMediaChatId = null;
-            }
+        if(resultCode!=Activity.RESULT_OK||data==null||data.getData()==null)return;
+        if(requestCode==7201 && pendingStatusType!=null){
+            final String kind=pendingStatusType;pendingStatusType=null;
+            try{
+                java.io.InputStream input=act.getContentResolver().openInputStream(data.getData());if(input==null)throw new Exception("stream");
+                ByteArrayOutputStream buffer=new ByteArrayOutputStream();byte[] chunk=new byte[8192];int n;int limit="image".equals(kind)?1500000:1100000;
+                while((n=input.read(chunk))>0){if(buffer.size()+n>limit){input.close();Toast.makeText(act,"الملف كبير. اختر صورة أو فيديو أصغر",Toast.LENGTH_LONG).show();return;}buffer.write(chunk,0,n);}input.close();
+                byte[] bytes=buffer.toByteArray();
+                if("image".equals(kind)){Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bitmap==null)throw new Exception("image");int w=bitmap.getWidth(),h=bitmap.getHeight();float scale=Math.min(1f,1280f/Math.max(w,h));Bitmap small=Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true);ByteArrayOutputStream compressed=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,72,compressed);bytes=compressed.toByteArray();}
+                publishStatus(kind,"",Base64.encodeToString(bytes,Base64.NO_WRAP));
+            }catch(Exception e){Toast.makeText(act,"تعذر قراءة الملف المحدد",Toast.LENGTH_SHORT).show();}return;
+        }
+        if(requestCode==6001 && pendingMediaChatId!=null){
+            final String chatId=pendingMediaChatId;pendingMediaChatId=null;
+            try{java.io.InputStream input=act.getContentResolver().openInputStream(data.getData());if(input==null)throw new Exception("stream");ByteArrayOutputStream buffer=new ByteArrayOutputStream();byte[] chunk=new byte[8192];int n;while((n=input.read(chunk))>0){if(buffer.size()+n>650000){input.close();Toast.makeText(act,"المرفق كبير جدًا للإرسال حاليًا",Toast.LENGTH_LONG).show();return;}buffer.write(chunk,0,n);}input.close();
+                final String encoded=Base64.encodeToString(buffer.toByteArray(),Base64.NO_WRAP);final String mime=act.getContentResolver().getType(data.getData());
+                checkChatMembership(chatId,new Callback(){@Override public void done(String allowed){if(!"true".equals(allowed)){Toast.makeText(act,"لم تعد عضوًا في المحادثة",Toast.LENGTH_SHORT).show();return;}try{JSONObject message=new JSONObject();message.put("sender",currentName+" ("+currentPhone+")");message.put("senderPhone",currentPhone);message.put("text","مرفق");message.put("mediaBase64",encoded);message.put("mediaMime",mime==null?"application/octet-stream":mime);message.put("time",System.currentTimeMillis());dbPost("messages/"+chatId,message.toString(),new Callback(){@Override public void done(String r){Toast.makeText(act,r==null||r.contains("error")?"تعذر إرسال المرفق":"تم إرسال المرفق",Toast.LENGTH_SHORT).show();}});}catch(Exception e){Toast.makeText(act,"تعذر تجهيز المرفق",Toast.LENGTH_SHORT).show();}}});
+            }catch(Exception e){Toast.makeText(act,"تعذر قراءة المرفق",Toast.LENGTH_SHORT).show();}
         }
     }
 
