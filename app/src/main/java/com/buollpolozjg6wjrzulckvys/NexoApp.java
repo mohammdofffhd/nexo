@@ -104,6 +104,25 @@ public class NexoApp {
         }
     }
 
+    private void routeIncomingLink() {
+        Uri data=act.getIntent()==null?null:act.getIntent().getData();
+        if(data==null || !"nexo".equals(data.getScheme())) return;
+        String host=data.getHost();
+        String path=data.getLastPathSegment();
+        if("store".equals(host) && path!=null) showStorefront(path);
+        else if("group".equals(host) && path!=null) joinGroupById(path);
+    }
+
+    private void joinGroupById(final String groupId) {
+        dbGet("chats/"+groupId,new Callback(){@Override public void done(String raw){
+            try { if(raw==null||"null".equals(raw)){Toast.makeText(act,"رابط المجموعة غير صالح",Toast.LENGTH_SHORT).show();return;}
+                final JSONObject group=new JSONObject(raw);
+                if(!"group".equals(group.optString("type"))){Toast.makeText(act,"هذا الرابط ليس لمجموعة",Toast.LENGTH_SHORT).show();return;}
+                dbPut("members/"+groupId+"/"+enc(currentPhone),"true",new Callback(){@Override public void done(String r){if(r==null||r.contains("error"))Toast.makeText(act,"تعذر الانضمام للمجموعة",Toast.LENGTH_SHORT).show();else showChatRoom(groupId,group.optString("title","مجموعة"));}});
+            } catch(Exception e){Toast.makeText(act,"تعذر فتح رابط المجموعة",Toast.LENGTH_SHORT).show();}
+        }});
+    }
+
     private GradientDrawable roundBg(int color, int radius) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
@@ -141,6 +160,7 @@ public class NexoApp {
                     currentName = phone;
                 }
                 showWhatsAppHome();
+                routeIncomingLink();
             }
         });
     }
@@ -1062,14 +1082,14 @@ public class NexoApp {
                 .setPositiveButton("إنشاء", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         String name = e.getText().toString().trim();
-                        String link = eLink.getText().toString().trim();
+                        String link = "nexo://group/" + id;
                         if (name.isEmpty()) return;
                         final String id = type + "_" + System.currentTimeMillis();
                         String json = "{\"type\":\"" + type + "\",\"title\":\"" + name + "\",\"link\":\"" + link + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
                         dbPut("chats/" + id, json, new Callback() {
                             @Override public void done(String r) {
                                 dbPut("members/" + id + "/" + enc(currentPhone), "true", new Callback() {
-                                    @Override public void done(String rr) { showWhatsAppHome(); }
+                                    @Override public void done(String rr) { if ("group".equals(type)) shareText("رابط الانضمام إلى " + name, link); showWhatsAppHome(); }
                                 });
                             }
                         });
