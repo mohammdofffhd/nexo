@@ -1160,7 +1160,8 @@ public class NexoApp {
         final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, msgs) {
             @Override public View getView(int position, View convertView, ViewGroup parent) {
                 TextView tv = new TextView(act);
-                tv.setText(msgs.get(position));
+                String row = msgs.get(position);
+                tv.setText(row.startsWith("VOICE:") ? "🎙️ رسالة صوتية — اضغط للتشغيل" : row);
                 tv.setTextColor(COLOR_TEXT);
                 tv.setPadding(25, 15, 25, 15);
                 tv.setBackground(roundBg(COLOR_BAR, 30));
