@@ -87,6 +87,8 @@ public class NexoApp {
     private File voiceFile;
     private boolean recordingVoice = false;
     private static final int PICK_PROFILE_IMAGE = 7101;
+    private static final int PICK_LISTING_IMAGE = 7301;
+    private String pendingListingImageBase64 = "";
     private String pendingProfileImageBase64 = "";
     private String activeVoiceChat = null;
 
@@ -498,6 +500,13 @@ public class NexoApp {
                         TextView title=pageText(post.optString("title","إعلان"));title.setTextSize(19);title.setTypeface(null,Typeface.BOLD);
                         TextView price=pageText(post.optString("price","السعر عند التواصل"));price.setTextColor(0xFF75D6A3);price.setTextSize(16);
                         TextView desc=pageText(post.optString("description",""));desc.setTextSize(15);
+                        String imageData=post.optString("imageBase64","");
+                        if(!imageData.isEmpty()){
+                            try{byte[] bytes=Base64.decode(imageData,Base64.DEFAULT);Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                                if(bitmap!=null){ImageView photoView=new ImageView(act);photoView.setImageBitmap(bitmap);photoView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                                    LinearLayout.LayoutParams photoLp=new LinearLayout.LayoutParams(-1,dp(210));photoLp.bottomMargin=dp(8);card.addView(photoView,2,photoLp);}
+                            }catch(Exception ignored){}
+                        }
                         card.addView(who);card.addView(title);card.addView(price);card.addView(desc);
                         Button contact=pageButton("تواصل مع البائع");
                         final String wa=post.optString("whatsapp",""),tg=post.optString("telegram","");
@@ -589,7 +598,23 @@ public class NexoApp {
     }
 
     public void handleImagePicked(int requestCode, Intent data) {
-        if (requestCode != PICK_PROFILE_IMAGE || data == null || data.getData() == null) return;
+        if (data == null || data.getData() == null) return;
+        if(requestCode==PICK_LISTING_IMAGE){
+            try {
+                Bitmap bitmap=BitmapFactory.decodeStream(act.getContentResolver().openInputStream(data.getData()));
+                if(bitmap==null)throw new Exception("image");
+                int w=bitmap.getWidth(),h=bitmap.getHeight();float scale=Math.min(1f,900f/Math.max(w,h));
+                Bitmap small=Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true);
+                ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,62,out);
+                byte[] bytes=out.toByteArray();
+                if(bytes.length>480000){out.reset();small.compress(Bitmap.CompressFormat.JPEG,48,out);bytes=out.toByteArray();}
+                if(bytes.length>480000){Toast.makeText(act,"الصورة كبيرة، اختر صورة أصغر",Toast.LENGTH_LONG).show();return;}
+                pendingListingImageBase64=Base64.encodeToString(bytes,Base64.NO_WRAP);
+                Toast.makeText(act,"تم اختيار صورة الإعلان",Toast.LENGTH_SHORT).show();
+            }catch(Exception e){Toast.makeText(act,"تعذر قراءة الصورة",Toast.LENGTH_SHORT).show();}
+            return;
+        }
+        if(requestCode != PICK_PROFILE_IMAGE) return;
         try {
             Bitmap bitmap=BitmapFactory.decodeStream(act.getContentResolver().openInputStream(data.getData()));
             if(bitmap==null) return;
@@ -1785,14 +1810,24 @@ public class NexoApp {
     }
 
     private void showStoreListingEditor(final String key,final JSONObject existing) {
-        LinearLayout form=new LinearLayout(act); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(8),dp(18),dp(8));
+        pendingListingImageBase64=existing==null?"":existing.optString("imageBase64","");
+        LinearLayout form=new LinearLayout(act);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(8));
         final EditText title=new EditText(act);title.setHint("ماذا تعرض للبيع؟");
         final EditText desc=new EditText(act);desc.setHint("اكتب وصفًا وتفاصيل الإعلان");desc.setMinLines(2);
         final EditText price=new EditText(act);price.setHint("السعر (اختياري)");
         final EditText whatsapp=new EditText(act);whatsapp.setHint("رقم واتساب مع مفتاح الدولة (اختياري)");
         final EditText telegram=new EditText(act);telegram.setHint("يوزر تيليجرام أو رابط t.me (اختياري)");
         if(existing!=null){title.setText(existing.optString("title",""));desc.setText(existing.optString("description",""));price.setText(existing.optString("price",""));whatsapp.setText(existing.optString("whatsapp",""));telegram.setText(existing.optString("telegram",""));}
-        form.addView(title);form.addView(desc);form.addView(price);form.addView(whatsapp);form.addView(telegram);
+        form.addView(title);form.addView(desc);form.addView(price);
+        Button photo=pageButton("＋ اختيار صورة للإعلان");
+        photo.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
+            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.setType("image/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
+            try{act.startActivityForResult(pick,PICK_LISTING_IMAGE);}catch(Exception e){Toast.makeText(act,"تعذر فتح معرض الصور",Toast.LENGTH_SHORT).show();}
+        }});
+        form.addView(photo);
+        TextView imageState=pageText(pendingListingImageBase64.isEmpty()?"لم يتم اختيار صورة":"توجد صورة محفوظة أو مختارة لهذا الإعلان");
+        imageState.setTextColor(COLOR_SUB);form.addView(imageState);
+        form.addView(whatsapp);form.addView(telegram);
         ScrollView sc=new ScrollView(act);sc.addView(form);
         new AlertDialog.Builder(act).setTitle(existing==null?"نشر إعلان جديد":"تعديل الإعلان").setView(sc)
             .setNegativeButton("إلغاء",null).setPositiveButton("نشر",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
@@ -1805,20 +1840,15 @@ public class NexoApp {
                     item.put("seller",currentPhone);item.put("sellerName",currentName);item.put("title",t);item.put("description",de);item.put("price",p.isEmpty()?"السعر عند التواصل":p);
                     item.put("createdAt",existing==null?System.currentTimeMillis():existing.optLong("createdAt",System.currentTimeMillis()));
                     item.put("updatedAt",System.currentTimeMillis());item.put("whatsapp",wa);item.put("telegram",tg);
+                    item.put("imageBase64",pendingListingImageBase64);
                     Callback done=new Callback(){@Override public void done(String result){
                         if(isDbError(result))Toast.makeText(act,"تعذر نشر الإعلان: "+result,Toast.LENGTH_LONG).show();
-                        else{Toast.makeText(act,"تم نشر إعلانك",Toast.LENGTH_SHORT).show();showWhatsAppHome();}
+                        else{pendingListingImageBase64="";Toast.makeText(act,"تم نشر إعلانك",Toast.LENGTH_SHORT).show();showWhatsAppHome();}
                     }};
                     if(key==null)dbPost("storeListings",item.toString(),done);else dbPut("storeListings/"+key,item.toString(),done);
                 }catch(Exception e){Toast.makeText(act,"تعذر تجهيز الإعلان",Toast.LENGTH_SHORT).show();}
             }}).show();
-    }    private boolean isDbError(String response) {
-        if(response==null) return true;
-        String value=response.toLowerCase(java.util.Locale.US);
-        return value.contains("error")||value.contains("permission denied")||value.contains("unauthorized")||value.contains("write_canceled");
     }
-
-
     private void showSettingsScreen() {
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
