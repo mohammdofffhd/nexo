@@ -1688,7 +1688,7 @@ public class NexoApp {
     private void showStoreProductContact(final String seller,final String product,final String whatsapp,final String telegram) {
         final String[] choices={"مراسلة داخل Nexo","التواصل عبر واتساب","التواصل عبر تيليجرام"};
         new AlertDialog.Builder(act).setTitle(product).setItems(choices,new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int which){
-            if(which==0)contactStoreSeller(product);
+            if(which==0)openUserConversation(seller,seller);
             else if(which==1){if(whatsapp.isEmpty()){Toast.makeText(act,"البائع لم يضف رقم واتساب",Toast.LENGTH_SHORT).show();return;}try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+whatsapp.replace("+","").replace(" ","")));act.startActivity(i);}catch(Exception e){Toast.makeText(act,"تعذر فتح واتساب",Toast.LENGTH_SHORT).show();}}
             else {if(telegram.isEmpty()){Toast.makeText(act,"البائع لم يضف تيليجرام",Toast.LENGTH_SHORT).show();return;}try{act.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/"+telegram.replace("@",""))));}catch(Exception e){Toast.makeText(act,"تعذر فتح تيليجرام",Toast.LENGTH_SHORT).show();}}
         }}).show();
@@ -1827,43 +1827,12 @@ public class NexoApp {
 
 
     private void openStorePrivateChat(final String sellerPhone, final String product) {
-        final String buyer = currentPhone.trim();
-        final String id = "store_" + (buyer.compareTo(sellerPhone) < 0 ? enc(buyer) + "_" + enc(sellerPhone) : enc(sellerPhone) + "_" + enc(buyer));
-        try {
-            JSONObject chat = new JSONObject();
-            chat.put("type", "private");
-            chat.put("title", "طلب متجر Nexo - " + product);
-            chat.put("createdBy", buyer);
-            chat.put("buyer", buyer);
-            chat.put("seller", sellerPhone);
-            chat.put("product", product);
-            chat.put("createdAt", System.currentTimeMillis());
-            dbPut("chats/" + id, chat.toString(), new Callback() {
-                @Override public void done(String r) {
-                    dbPut("members/" + id + "/" + enc(buyer), "true", new Callback() {
-                        @Override public void done(String rr) {
-                            dbPut("members/" + id + "/" + enc(sellerPhone), "true", new Callback() {
-                                @Override public void done(String rrr) {
-                                    try {
-                                        JSONObject first = new JSONObject();
-                                        first.put("sender", currentName + " (" + buyer + ")");
-                                        first.put("text", "مرحباً، أنا مهتم بمنتج: " + product + " من متجر Nexo. هل المنتج متوفر؟");
-                                        first.put("time", System.currentTimeMillis());
-                                        dbPost("messages/" + id, first.toString(), new Callback() {
-                                            @Override public void done(String ignored) { showChatRoom(id, "البائع - " + product); }
-                                        });
-                                    } catch (Exception ignored) { showChatRoom(id, "البائع - " + product); }
-                                }
-                            });
-                        }
-                    });
-                }
-            });
-        } catch (Exception e) {
-            Toast.makeText(act, "تعذر إنشاء محادثة البائع", Toast.LENGTH_LONG).show();
+        if (sellerPhone == null || !sellerPhone.matches("[a-z0-9_]{3,24}") || sellerPhone.equals(currentPhone)) {
+            Toast.makeText(act, "اسم مستخدم البائع غير صالح", Toast.LENGTH_SHORT).show();
+            return;
         }
+        openUserConversation(sellerPhone, "طلب متجر · " + product);
     }
-
 
 
     private void showMyStoreScreen() {
