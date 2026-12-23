@@ -41,7 +41,8 @@ import java.util.List;
 
 public class NexoApp {
 
-    public static final String DB_URL = "https://nexo-d3c85-default-rtdb.firebaseio.com/";
+    public static final String DB_URL = "https://nexo-3ee16-default-rtdb.asia-southeast1.firebasedatabase.app/";
+    private static final String AUTH_API_KEY = "AIzaSyD-Dh_yysm9kbxhyx5fJ3KE-e95Tt8F478";
     public static final String OWNER_PHONE = "+972567370955";
     public static final String[] SUPPORT = {
             "+218921386573", "+972567370955", "+967713418438", "+963940509392"
@@ -69,9 +70,9 @@ public class NexoApp {
     }
 
     public void build() {
-        currentPhone = prefs.getString("phone", "");
+        currentPhone = prefs.getString("username", "");
         appName = prefs.getString("appName", "Nexo");
-        if (currentPhone.isEmpty()) {
+        if (currentPhone.isEmpty() || prefs.getString("idToken", "").isEmpty()) {
             showLoginScreen();
         } else {
             loadProfileThenMain(currentPhone);
@@ -111,116 +112,136 @@ public class NexoApp {
         });
     }
 
-    // ================= شاشة الدخول =================
+    // ================= تسجيل الدخول باسم المستخدم =================
     private void showLoginScreen() {
-        LinearLayout root = new LinearLayout(act);
+        final LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(40, 80, 40, 40);
         root.setBackgroundColor(COLOR_BG);
-
         TextView logo = new TextView(act);
-        logo.setText(appName);
-        logo.setTextColor(COLOR_GREEN);
-        logo.setTextSize(34);
-        logo.setTypeface(null, Typeface.BOLD);
-        logo.setGravity(Gravity.CENTER);
+        logo.setText(appName); logo.setTextColor(COLOR_GREEN); logo.setTextSize(34);
+        logo.setTypeface(null, Typeface.BOLD); logo.setGravity(Gravity.CENTER);
         root.addView(logo);
-
         TextView sub = new TextView(act);
-        sub.setText("أدخل رقمك للدخول");
-        sub.setTextColor(COLOR_SUB);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, 10, 0, 40);
+        sub.setText("أنشئ حسابًا أو سجّل الدخول باسم المستخدم وكلمة المرور");
+        sub.setTextColor(COLOR_SUB); sub.setGravity(Gravity.CENTER); sub.setPadding(0, 12, 0, 35);
         root.addView(sub);
-
-        final EditText phone = new EditText(act);
-        phone.setHint("رقم الهاتف (+963...)");
-        phone.setHintTextColor(COLOR_SUB);
-        phone.setTextColor(COLOR_TEXT);
-        phone.setBackground(roundBg(COLOR_BAR, 40));
-        phone.setPadding(30, 25, 30, 25);
-        phone.setInputType(InputType.TYPE_CLASS_PHONE);
-        root.addView(phone);
-
-        final EditText code = new EditText(act);
-        code.setHint("رمز التحقق");
-        code.setHintTextColor(COLOR_SUB);
-        code.setTextColor(COLOR_TEXT);
-        code.setBackground(roundBg(COLOR_BAR, 40));
-        code.setPadding(30, 25, 30, 25);
-        code.setInputType(InputType.TYPE_CLASS_NUMBER);
-        code.setVisibility(View.GONE);
-        root.addView(code);
-
-        final Button send = new Button(act);
-        send.setText("إرسال الرمز عبر واتساب");
-        send.setTextColor(Color.BLACK);
-        send.setBackground(roundBg(COLOR_GREEN, 40));
-        root.addView(send);
-
-        final Button verify = new Button(act);
-        verify.setText("تحقق ودخول");
-        verify.setTextColor(Color.BLACK);
-        verify.setBackground(roundBg(COLOR_GREEN, 40));
-        verify.setVisibility(View.GONE);
-        root.addView(verify);
-
-        send.setOnClickListener(new View.OnClickListener() {
+        final EditText username = new EditText(act);
+        username.setHint("اسم المستخدم (حروف إنجليزية وأرقام و _)");
+        username.setSingleLine(true); username.setTextColor(COLOR_TEXT); username.setHintTextColor(COLOR_SUB);
+        username.setBackground(roundBg(COLOR_BAR, 32)); username.setPadding(28, 22, 28, 22);
+        root.addView(username);
+        final EditText password = new EditText(act);
+        password.setHint("كلمة المرور"); password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setTextColor(COLOR_TEXT); password.setHintTextColor(COLOR_SUB);
+        password.setBackground(roundBg(COLOR_BAR, 32)); password.setPadding(28, 22, 28, 22);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.topMargin = 18; root.addView(password, pp);
+        Button login = new Button(act); login.setText("تسجيل الدخول"); login.setTextColor(Color.BLACK);
+        login.setBackground(roundBg(COLOR_GREEN, 36));
+        Button register = new Button(act); register.setText("إنشاء حساب جديد"); register.setTextColor(Color.BLACK);
+        register.setBackground(roundBg(COLOR_GREEN, 36));
+        root.addView(login); root.addView(register);
+        final TextView status = new TextView(act); status.setTextColor(COLOR_SUB); status.setGravity(Gravity.CENTER);
+        root.addView(status);
+        View.OnClickListener action = new View.OnClickListener() {
             @Override public void onClick(View v) {
-                final String p = phone.getText().toString().trim().replace(" ", "").replace("-", "");
-                if (!p.startsWith("+") || p.length() < 8) {
-                    Toast.makeText(act, "أدخل الرقم مع رمز الدولة", Toast.LENGTH_SHORT).show();
+                final String u = username.getText().toString().trim().toLowerCase(java.util.Locale.US);
+                final String p = password.getText().toString();
+                if (!u.matches("[a-z0-9_]{3,24}") || p.length() < 8) {
+                    status.setText("اسم المستخدم 3-24 حرفًا إنجليزيًا/رقمًا أو _، وكلمة المرور 8 أحرف على الأقل.");
                     return;
                 }
-                final String otp = String.valueOf(100000 + (int)(Math.random() * 900000));
-                dbPut("otpCodes/" + enc(p), "{\"code\":\"" + otp + "\",\"time\":" + System.currentTimeMillis() + "}", new Callback() {
-                    @Override public void done(String res) {
-                        code.setVisibility(View.VISIBLE);
-                        verify.setVisibility(View.VISIBLE);
-                        Toast.makeText(act, "الرمز: " + otp, Toast.LENGTH_LONG).show();
-                        openWhatsApp("+972567370955", "رمز التحقق Nexo: " + otp);
-                    }
-                });
-            }
-        });
-
-        verify.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                final String p = phone.getText().toString().trim().replace(" ", "").replace("-", "");
-                final String c = code.getText().toString().trim();
-                dbGet("otpCodes/" + enc(p), new Callback() {
-                    @Override public void done(String res) {
-                        try {
-                            if (res == null || res.equals("null")) return;
-                            JSONObject o = new JSONObject(res);
-                            if (!c.equals(o.optString("code"))) {
-                                Toast.makeText(act, "الرمز غير صحيح", Toast.LENGTH_SHORT).show();
-                                return;
-                            }
-                            prefs.edit().putString("phone", p).apply();
-                            currentPhone = p;
-                            dbGet("users/" + enc(p), new Callback() {
-                                @Override public void done(String r) {
-                                    if (r == null || r.equals("null") || r.isEmpty()) {
-                                        String json = "{\"phone\":\"" + p + "\",\"name\":\"" + p + "\",\"status\":\"متاح\",\"createdAt\":" + System.currentTimeMillis() + ",\"banned\":false}";
-                                        dbPut("users/" + enc(p), json, new Callback() {
-                                            @Override public void done(String rr) { loadProfileThenMain(p); }
-                                        });
-                                    } else {
-                                        loadProfileThenMain(p);
-                                    }
+                final boolean create = v == register;
+                status.setText(create ? "جارٍ إنشاء الحساب..." : "جارٍ تسجيل الدخول...");
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        String result = authRequest(create ? "accounts:signUp" : "accounts:signInWithPassword",
+                                "{\"email\":\"" + u + "@accounts.nexo.invalid\",\"password\":\"" + jsonEscape(p) + "\",\"returnSecureToken\":true}");
+                        final String response = result;
+                        ui.post(new Runnable() { @Override public void run() {
+                            try {
+                                JSONObject auth = new JSONObject(response == null ? "{}" : response);
+                                if (auth.has("error")) {
+                                    String msg = auth.getJSONObject("error").optString("message", "AUTH_FAILED");
+                                    status.setText(authMessage(msg)); return;
                                 }
-                            });
-                        } catch (Exception ex) {}
+                                final String token = auth.getString("idToken");
+                                final String uid = auth.getString("localId");
+                                final String device = prefs.getString("deviceId", java.util.UUID.randomUUID().toString());
+                                prefs.edit().putString("deviceId", device).apply();
+                                currentPhone = u;
+                                prefs.edit().putString("username", u).putString("uid", uid)
+                                        .putString("idToken", token).putString("refreshToken", auth.optString("refreshToken")).apply();
+                                dbGet("users/" + enc(u), new Callback() {
+                                    @Override public void done(String old) {
+                                        try {
+                                            JSONObject profile = old == null || old.equals("null") ? new JSONObject() : new JSONObject(old);
+                                            String oldUid = profile.optString("uid", "");
+                                            String oldDevice = profile.optString("deviceId", "");
+                                            if ((!oldUid.isEmpty() && !oldUid.equals(uid)) || (!oldDevice.isEmpty() && !oldDevice.equals(device))) {
+                                                clearSession();
+                                                status.setText("هذا الحساب مسجّل على تثبيت آخر.");
+                                                return;
+                                            }
+                                            profile.put("uid", uid); profile.put("deviceId", device);
+                                            profile.put("username", u);
+                                            if (!profile.has("name")) profile.put("name", u);
+                                            if (!profile.has("status")) profile.put("status", "متاح");
+                                            if (!profile.has("createdAt")) profile.put("createdAt", System.currentTimeMillis());
+                                            if (!profile.has("banned")) profile.put("banned", false);
+                                            dbPut("users/" + enc(u), profile.toString(), new Callback() {
+                                                @Override public void done(String saved) {
+                                                    currentName = u; currentStatus = "متاح";
+                                                    loadProfileThenMain(u);
+                                                }
+                                            });
+                                        } catch (Exception e) { clearSession(); status.setText("تعذر قراءة ملف الحساب."); }
+                                    }
+                                });
+                            } catch (Exception e) { status.setText("تعذر الاتصال بخدمة تسجيل الدخول."); }
+                        }});
                     }
-                });
+                }).start();
             }
-        });
+        };
+        login.setOnClickListener(action); register.setOnClickListener(action);
+        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(COLOR_BG); sv.addView(root); act.setContentView(sv);
+    }
 
-        ScrollView sv = new ScrollView(act);
-        sv.setBackgroundColor(COLOR_BG);
-        sv.addView(root);
-        act.setContentView(sv);
+    private void clearSession() {
+        prefs.edit().remove("username").remove("uid").remove("idToken").remove("refreshToken").apply();
+        currentPhone = "";
+    }
+
+    private String jsonEscape(String value) {
+        try { return JSONObject.quote(value).substring(1, JSONObject.quote(value).length() - 1); }
+        catch (Exception e) { return value.replace("\\", "\\\\").replace("\"", "\\\""); }
+    }
+
+    private String authMessage(String code) {
+        if (code.contains("EMAIL_EXISTS")) return "اسم المستخدم مستخدم بالفعل.";
+        if (code.contains("INVALID_PASSWORD") || code.contains("INVALID_LOGIN_CREDENTIALS")) return "اسم المستخدم أو كلمة المرور غير صحيحة.";
+        if (code.contains("WEAK_PASSWORD")) return "كلمة المرور ضعيفة.";
+        if (code.contains("TOO_MANY_ATTEMPTS")) return "محاولات كثيرة، حاول لاحقًا.";
+        return "فشل تسجيل الدخول: " + code;
+    }
+
+    private String authRequest(String endpoint, String body) {
+        HttpURLConnection c = null;
+        try {
+            URL url = new URL("https://identitytoolkit.googleapis.com/v1/" + endpoint + "?key=" + AUTH_API_KEY);
+            c = (HttpURLConnection) url.openConnection();
+            c.setRequestMethod("POST"); c.setConnectTimeout(20000); c.setReadTimeout(20000);
+            c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+            OutputStream os = c.getOutputStream(); os.write(body.getBytes("UTF-8")); os.close();
+            java.io.InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+            BufferedReader br = new BufferedReader(new InputStreamReader(in));
+            StringBuilder out = new StringBuilder(); String line;
+            while ((line = br.readLine()) != null) out.append(line);
+            br.close(); return out.toString();
+        } catch (Exception e) { return null; }
+        finally { if (c != null) c.disconnect(); }
     }
 
     // ================= الواجهة الرئيسية مثل واتساب =================
@@ -450,7 +471,7 @@ public class NexoApp {
                     case 5: showLockListScreen(); return true;
                     case 6: showArchiveListScreen(); return true;
                     case 7: showStickerScreen(); return true;
-                    case 8: prefs.edit().remove("phone").apply(); showLoginScreen(); return true;
+                    case 8: clearSession(); showLoginScreen(); return true;
                 }
                 return false;
             }
@@ -1562,13 +1583,16 @@ public class NexoApp {
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
             c.setRequestProperty("Content-Type", "application/json");
+            String idToken = prefs.getString("idToken", "");
+            if (!idToken.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + idToken);
             if (body != null) {
                 c.setDoOutput(true);
                 OutputStream os = c.getOutputStream();
                 os.write(body.getBytes("UTF-8"));
                 os.close();
             }
-            BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
+            java.io.InputStream input = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+            BufferedReader br = new BufferedReader(new InputStreamReader(input));
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = br.readLine()) != null) sb.append(line);
