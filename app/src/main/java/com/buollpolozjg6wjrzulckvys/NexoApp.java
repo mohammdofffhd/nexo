@@ -518,8 +518,48 @@ public class NexoApp {
             }
         });
         root.addView(create);
-        TextView empty = pageText("الحالات المنشورة ستظهر هنا.");
-        root.addView(empty);
+        final LinearLayout feed = new LinearLayout(act);
+        feed.setOrientation(LinearLayout.VERTICAL);
+        feed.setPadding(0, 8, 0, 8);
+        root.addView(feed);
+        dbGet("statuses", new Callback() {
+            @Override public void done(String res) {
+                feed.removeAllViews();
+                try {
+                    if (res != null && !res.equals("null")) {
+                        JSONObject all = new JSONObject(res);
+                        java.util.ArrayList<JSONObject> items = new java.util.ArrayList<>();
+                        Iterator<String> keys = all.keys();
+                        while (keys.hasNext()) {
+                            JSONObject item = all.optJSONObject(keys.next());
+                            if (item != null) items.add(item);
+                        }
+                        java.util.Collections.sort(items, new java.util.Comparator<JSONObject>() {
+                            @Override public int compare(JSONObject x, JSONObject y) {
+                                return Long.compare(y.optLong("createdAt"), x.optLong("createdAt"));
+                            }
+                        });
+                        for (JSONObject item : items) {
+                            LinearLayout card = new LinearLayout(act);
+                            card.setOrientation(LinearLayout.VERTICAL);
+                            card.setPadding(16, 12, 16, 12);
+                            card.setBackground(roundBg(COLOR_BAR, 16));
+                            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+                            cp.setMargins(0, 6, 0, 6);
+                            TextView owner = pageText(item.optString("name", item.optString("owner", "مستخدم Nexo")));
+                            owner.setTextColor(COLOR_GREEN);
+                            owner.setTypeface(null, Typeface.BOLD);
+                            TextView body = pageText(item.optString("text", ""));
+                            body.setTextSize(16);
+                            card.addView(owner);
+                            card.addView(body);
+                            feed.addView(card, cp);
+                        }
+                    }
+                } catch (Exception ignored) { }
+                if (feed.getChildCount() == 0) feed.addView(pageText("لا توجد حالات منشورة بعد. شارك أول حالة مع أصدقائك."));
+            }
+        });
         addBack(root);
         act.setContentView(root);
     }
