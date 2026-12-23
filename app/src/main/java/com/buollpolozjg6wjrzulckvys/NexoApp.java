@@ -1082,9 +1082,9 @@ public class NexoApp {
                 .setPositiveButton("إنشاء", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         String name = e.getText().toString().trim();
-                        String link = "nexo://group/" + id;
                         if (name.isEmpty()) return;
                         final String id = type + "_" + System.currentTimeMillis();
+                        String link = "group".equals(type) ? "nexo://group/" + id : "";
                         String json = "{\"type\":\"" + type + "\",\"title\":\"" + name + "\",\"link\":\"" + link + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
                         dbPut("chats/" + id, json, new Callback() {
                             @Override public void done(String r) {
