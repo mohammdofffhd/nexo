@@ -82,6 +82,7 @@ public class NexoApp {
     private String currentTelegram = "";
     private String appName = "Nexo";
     private String pendingMediaChatId = null;
+    private String pendingStatusType = null;
     private MediaRecorder voiceRecorder;
     private File voiceFile;
     private boolean recordingVoice = false;
@@ -606,81 +607,34 @@ public class NexoApp {
     }
 
     private void showUpdatesScreen() {
-        LinearLayout root = pageRoot("الحالات", "شارك تحديثًا يختفي بعد 24 ساعة");
-        Button create = pageButton("＋  إضافة حالة نصية");
-        create.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                final EditText text = new EditText(act);
-                text.setHint("بماذا تفكر؟");
-                new AlertDialog.Builder(act).setTitle("حالة جديدة").setView(text)
-                    .setNegativeButton("إلغاء", null)
-                    .setPositiveButton("نشر", new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) {
-                            String value = text.getText().toString().trim();
-                            if (value.isEmpty()) return;
-                            try {
-                                JSONObject status = new JSONObject();
-                                status.put("owner", currentPhone);
-                                status.put("name", currentName);
-                                status.put("text", value);
-                                status.put("createdAt", System.currentTimeMillis());
-                                dbPost("statuses", status.toString(), new Callback() {
-                                    @Override public void done(String r) {
-                                        Toast.makeText(act, r == null ? "تعذر نشر الحالة" : "تم نشر الحالة", Toast.LENGTH_SHORT).show();
-                                    }
-                                });
-                            } catch (Exception ignored) { }
-                        }
-                    }).show();
-            }
-        });
-        root.addView(create);
-        final LinearLayout feed = new LinearLayout(act);
-        feed.setOrientation(LinearLayout.VERTICAL);
-        feed.setPadding(0, 8, 0, 8);
-        root.addView(feed);
-        dbGet("statuses", new Callback() {
-            @Override public void done(String res) {
-                feed.removeAllViews();
-                try {
-                    if (res != null && !res.equals("null")) {
-                        JSONObject all = new JSONObject(res);
-                        java.util.ArrayList<JSONObject> items = new java.util.ArrayList<>();
-                        Iterator<String> keys = all.keys();
-                        while (keys.hasNext()) {
-                            JSONObject item = all.optJSONObject(keys.next());
-                            if (item != null) items.add(item);
-                        }
-                        java.util.Collections.sort(items, new java.util.Comparator<JSONObject>() {
-                            @Override public int compare(JSONObject x, JSONObject y) {
-                                return Long.compare(y.optLong("createdAt"), x.optLong("createdAt"));
-                            }
-                        });
-                        for (JSONObject item : items) {
-                            LinearLayout card = new LinearLayout(act);
-                            card.setOrientation(LinearLayout.VERTICAL);
-                            card.setPadding(16, 12, 16, 12);
-                            card.setBackground(roundBg(COLOR_BAR, 16));
-                            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-                            cp.setMargins(0, 6, 0, 6);
-                            TextView owner = pageText(item.optString("name", item.optString("owner", "مستخدم Nexo")));
-                            owner.setTextColor(COLOR_GREEN);
-                            owner.setTypeface(null, Typeface.BOLD);
-                            TextView body = pageText(item.optString("text", ""));
-                            body.setTextSize(16);
-                            card.addView(owner);
-                            card.addView(body);
-                            feed.addView(card, cp);
-                        }
-                    }
-                } catch (Exception ignored) { }
-                if (feed.getChildCount() == 0) feed.addView(pageText("لا توجد حالات منشورة بعد. شارك أول حالة مع أصدقائك."));
-            }
-        });
-        addBack(root);
-        act.setContentView(root);
+        LinearLayout root=pageRoot("الحالات","شارك نصًا أو صورة أو فيديو يختفي بعد 24 ساعة");
+        Button textStatus=pageButton("＋ حالة نصية");
+        textStatus.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){
+            final EditText input=new EditText(act);input.setHint("بماذا تفكر؟");input.setTextColor(COLOR_TEXT);
+            new AlertDialog.Builder(act).setTitle("حالة نصية").setView(input).setNegativeButton("إلغاء",null).setPositiveButton("نشر",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){String value=input.getText().toString().trim();if(value.isEmpty())return;publishStatus("text",value,"");}}).show();
+        }});root.addView(textStatus);
+        Button photo=pageButton("＋ حالة بصورة");photo.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){pickStatusMedia("image/*","image");}});root.addView(photo);
+        Button video=pageButton("＋ حالة فيديو");video.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){pickStatusMedia("video/*","video");}});root.addView(video);
+        final LinearLayout feed=new LinearLayout(act);feed.setOrientation(LinearLayout.VERTICAL);root.addView(feed,new LinearLayout.LayoutParams(-1,0,1));
+        dbGet("statuses",new Callback(){@Override public void done(String raw){feed.removeAllViews();try{
+            if(raw!=null&&!raw.equals("null")&&!isDbError(raw)){JSONObject all=new JSONObject(raw);java.util.ArrayList<JSONObject> items=new java.util.ArrayList<>();Iterator<String> it=all.keys();while(it.hasNext()){JSONObject item=all.optJSONObject(it.next());if(item!=null&&System.currentTimeMillis()-item.optLong("createdAt")<86400000L)items.add(item);}
+            java.util.Collections.sort(items,new java.util.Comparator<JSONObject>(){@Override public int compare(JSONObject x,JSONObject y){return Long.compare(y.optLong("createdAt"),x.optLong("createdAt"));}});
+            for(final JSONObject item:items){LinearLayout card=new LinearLayout(act);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(roundBg(COLOR_BAR,18));
+                TextView owner=pageText(item.optString("name",item.optString("owner","مستخدم Nexo")));owner.setTextColor(COLOR_GREEN);owner.setTypeface(null,Typeface.BOLD);card.addView(owner);
+                String kind=item.optString("kind","text");String body=item.optString("text","");if(!body.isEmpty()){TextView tv=pageText(body);tv.setTextSize(17);card.addView(tv);}
+                if("image".equals(kind)&&!item.optString("mediaBase64").isEmpty()){try{byte[] bytes=Base64.decode(item.optString("mediaBase64"),Base64.DEFAULT);ImageView image=new ImageView(act);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));card.addView(image,new LinearLayout.LayoutParams(-1,dp(240)));}catch(Exception ignored){card.addView(pageText("تعذر عرض الصورة"));}}
+                if("video".equals(kind)){Button play=pageButton("▶ تشغيل الحالة المصورة");play.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){playStatusVideo(item.optString("mediaBase64"));}});card.addView(play);}
+                TextView age=pageText("تنتهي بعد 24 ساعة من النشر");age.setTextColor(COLOR_SUB);card.addView(age);feed.addView(card,new LinearLayout.LayoutParams(-1,-2));
+            }}
+        }catch(Exception ignored){}if(feed.getChildCount()==0)feed.addView(pageText("لا توجد حالات نشطة الآن."));}});
+        addBack(root);act.setContentView(root);
     }
 
+    private void pickStatusMedia(String mime,String kind){pendingStatusType=kind;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);act.startActivityForResult(i,7201);}
+
+    private void publishStatus(String kind,String text,String media){try{JSONObject status=new JSONObject();status.put("owner",currentPhone);status.put("name",currentName);status.put("kind",kind);status.put("text",text);status.put("mediaBase64",media);status.put("createdAt",System.currentTimeMillis());dbPost("statuses",status.toString(),new Callback(){@Override public void done(String r){if(r==null||r.contains("error")){Toast.makeText(act,"تعذر نشر الحالة: "+r,Toast.LENGTH_LONG).show();}else{Toast.makeText(act,"تم نشر الحالة",Toast.LENGTH_SHORT).show();showUpdatesScreen();}}});}catch(Exception e){Toast.makeText(act,"تعذر تجهيز الحالة",Toast.LENGTH_SHORT).show();}}
+
+    private void playStatusVideo(String encoded){try{byte[] data=Base64.decode(encoded,Base64.DEFAULT);File file=new File(act.getCacheDir(),"nexo_status_"+System.currentTimeMillis()+".mp4");FileOutputStream out=new FileOutputStream(file);out.write(data);out.close();Intent view=new Intent(Intent.ACTION_VIEW);view.setDataAndType(androidx.core.content.FileProvider.getUriForFile(act,act.getPackageName()+".fileprovider",file),"video/mp4");view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);act.startActivity(view);}catch(Exception e){Toast.makeText(act,"تعذر تشغيل الفيديو",Toast.LENGTH_SHORT).show();}}
     private void showCommunitiesScreen() {
         final LinearLayout root=pageRoot("المجموعات","أنشئ مجموعاتك وشارك رابط الدعوة");
         Button group=pageButton("＋ إنشاء مجموعة جديدة");group.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){promptCreateChat("group");}});root.addView(group);
