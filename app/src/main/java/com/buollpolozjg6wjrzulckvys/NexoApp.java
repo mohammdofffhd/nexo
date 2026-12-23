@@ -116,34 +116,89 @@ public class NexoApp {
     private void showLoginScreen() {
         final LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(40, 80, 40, 40);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(28, 34, 28, 28);
         root.setBackgroundColor(COLOR_BG);
-        TextView logo = new TextView(act);
-        logo.setText(appName); logo.setTextColor(COLOR_GREEN); logo.setTextSize(34);
-        logo.setTypeface(null, Typeface.BOLD); logo.setGravity(Gravity.CENTER);
-        root.addView(logo);
+
+        TextView brand = new TextView(act);
+        brand.setText("NEXO");
+        brand.setTextColor(COLOR_GREEN);
+        brand.setTextSize(34);
+        brand.setLetterSpacing(0.12f);
+        brand.setTypeface(null, Typeface.BOLD);
+        brand.setGravity(Gravity.CENTER);
+        root.addView(brand, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView welcome = new TextView(act);
+        welcome.setText("مرحباً بعودتك");
+        welcome.setTextColor(COLOR_TEXT);
+        welcome.setTextSize(23);
+        welcome.setTypeface(null, Typeface.BOLD);
+        welcome.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams welcomeLp = new LinearLayout.LayoutParams(-1, -2);
+        welcomeLp.topMargin = 34;
+        root.addView(welcome, welcomeLp);
+
         TextView sub = new TextView(act);
-        sub.setText("أنشئ حسابًا أو سجّل الدخول باسم المستخدم وكلمة المرور");
-        sub.setTextColor(COLOR_SUB); sub.setGravity(Gravity.CENTER); sub.setPadding(0, 12, 0, 35);
-        root.addView(sub);
+        sub.setText("سجّل الدخول لمتابعة محادثاتك وأصدقائك");
+        sub.setTextColor(COLOR_SUB);
+        sub.setTextSize(14);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(-1, -2);
+        subLp.topMargin = 8;
+        subLp.bottomMargin = 28;
+        root.addView(sub, subLp);
+
+        LinearLayout fields = new LinearLayout(act);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(18, 20, 18, 20);
+        fields.setBackground(roundBg(COLOR_BAR, 22));
         final EditText username = new EditText(act);
-        username.setHint("اسم المستخدم (حروف إنجليزية وأرقام و _)");
-        username.setSingleLine(true); username.setTextColor(COLOR_TEXT); username.setHintTextColor(COLOR_SUB);
-        username.setBackground(roundBg(COLOR_BAR, 32)); username.setPadding(28, 22, 28, 22);
-        root.addView(username);
+        username.setHint("اسم المستخدم");
+        username.setSingleLine(true);
+        username.setTextColor(COLOR_TEXT);
+        username.setHintTextColor(COLOR_SUB);
+        username.setPadding(18, 14, 18, 14);
+        username.setBackground(roundBg(0xFF263640, 14));
+        fields.addView(username);
+
         final EditText password = new EditText(act);
-        password.setHint("كلمة المرور"); password.setSingleLine(true);
+        password.setHint("كلمة المرور");
+        password.setSingleLine(true);
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setTextColor(COLOR_TEXT); password.setHintTextColor(COLOR_SUB);
-        password.setBackground(roundBg(COLOR_BAR, 32)); password.setPadding(28, 22, 28, 22);
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.topMargin = 18; root.addView(password, pp);
-        Button login = new Button(act); login.setText("تسجيل الدخول"); login.setTextColor(Color.BLACK);
-        login.setBackground(roundBg(COLOR_GREEN, 36));
-        final Button register = new Button(act); register.setText("إنشاء حساب جديد"); register.setTextColor(Color.BLACK);
-        register.setBackground(roundBg(COLOR_GREEN, 36));
-        root.addView(login); root.addView(register);
-        final TextView status = new TextView(act); status.setTextColor(COLOR_SUB); status.setGravity(Gravity.CENTER);
+        password.setTextColor(COLOR_TEXT);
+        password.setHintTextColor(COLOR_SUB);
+        password.setPadding(18, 14, 18, 14);
+        password.setBackground(roundBg(0xFF263640, 14));
+        LinearLayout.LayoutParams passwordLp = new LinearLayout.LayoutParams(-1, -2);
+        passwordLp.topMargin = 14;
+        fields.addView(password, passwordLp);
+        root.addView(fields, new LinearLayout.LayoutParams(-1, -2));
+
+        Button login = new Button(act);
+        login.setText("تسجيل الدخول");
+        login.setTextColor(Color.WHITE);
+        login.setAllCaps(false);
+        login.setTextSize(16);
+        login.setBackground(roundBg(COLOR_GREEN, 16));
+        LinearLayout.LayoutParams loginLp = new LinearLayout.LayoutParams(-1, -2);
+        loginLp.topMargin = 22;
+        root.addView(login, loginLp);
+
+        final Button register = new Button(act);
+        register.setText("إنشاء حساب جديد");
+        register.setTextColor(COLOR_GREEN);
+        register.setAllCaps(false);
+        register.setBackground(roundBg(COLOR_BG, 16));
+        root.addView(register, new LinearLayout.LayoutParams(-1, -2));
+
+        final TextView status = new TextView(act);
+        status.setTextColor(0xFFFF8A80);
+        status.setTextSize(13);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(8, 14, 8, 8);
         root.addView(status);
+
         View.OnClickListener action = new View.OnClickListener() {
             @Override public void onClick(View v) {
                 final String u = username.getText().toString().trim().toLowerCase(java.util.Locale.US);
