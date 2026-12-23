@@ -1010,7 +1010,7 @@ public class NexoApp {
         final EditText telegram=new EditText(act); telegram.setHint("اسم مستخدم تيليجرام بدون @"); telegram.setText(currentTelegram); telegram.setTextColor(COLOR_TEXT); form.addView(telegram);
         Button photo=pageButton("📷  اختيار صورة شخصية"); form.addView(photo);
         photo.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("image/*");pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);act.startActivityForResult(pick,PICK_PROFILE_IMAGE);}});
-        new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(form)
+        AlertDialog editDialog=new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(form)
             .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
                 final String n=name.getText().toString().trim(), b=bio.getText().toString().trim(), wa=whatsapp.getText().toString().trim(), tg=telegram.getText().toString().trim();
                 if(n.isEmpty()){Toast.makeText(act,"اكتب اسمك",Toast.LENGTH_SHORT).show();return;}
@@ -1019,7 +1019,9 @@ public class NexoApp {
                         dbPut("users/"+enc(currentPhone),p.toString(),new Callback(){@Override public void done(String r){if(r==null||r.contains("error")){Toast.makeText(act,"تعذر حفظ الملف الشخصي: "+r,Toast.LENGTH_LONG).show();return;}currentName=n;currentStatus=b;currentBio=b;currentWhatsapp=wa;currentTelegram=tg;if(!pendingProfileImageBase64.isEmpty())currentAvatarBase64=pendingProfileImageBase64;pendingProfileImageBase64="";showProfileScreen();}});
                     }catch(Exception ex){Toast.makeText(act,"تعذر حفظ البيانات",Toast.LENGTH_SHORT).show();}
                 }});
-            }}).show();
+            }}).create();
+        editDialog.setOnShowListener(new DialogInterface.OnShowListener(){@Override public void onShow(DialogInterface dialog){if(editDialog.getWindow()!=null)editDialog.getWindow().setBackgroundDrawable(roundBg(COLOR_BAR,24));editDialog.getButton(-1).setTextColor(COLOR_PURPLE_LIGHT);editDialog.getButton(-2).setTextColor(COLOR_SUB);}});
+        editDialog.show();
     }
 
     private void loadChats(final List<String> ids, final List<String> names, final ArrayAdapter<String> ad) {
