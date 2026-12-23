@@ -1185,7 +1185,7 @@ public class NexoApp {
                             Toast.makeText(act, "اكتب اسم مستخدم صحيحًا", Toast.LENGTH_SHORT).show();
                             return;
                         }
-                        dbGet("users/" + enc(other), new Callback() {
+                        findUserProfile(other, new Callback() {
                             @Override public void done(String profile) {
                                 try {
                                     if (profile == null || "null".equals(profile)) {
@@ -1724,13 +1724,32 @@ public class NexoApp {
         addBack(root);act.setContentView(root);
     }
 
+    private void findUserProfile(final String username,final Callback callback) {
+        dbGet("users/"+enc(username),new Callback(){@Override public void done(String direct){
+            if(direct!=null && !"null".equals(direct) && !isDbError(direct)){callback.done(direct);return;}
+            dbGet("users",new Callback(){@Override public void done(String allRaw){
+                try {
+                    if(allRaw==null || "null".equals(allRaw) || isDbError(allRaw)){callback.done(allRaw);return;}
+                    JSONObject all=new JSONObject(allRaw); Iterator<String> keys=all.keys();
+                    while(keys.hasNext()){
+                        String key=keys.next(); JSONObject profile=all.optJSONObject(key);
+                        if(profile==null) continue;
+                        String stored=profile.optString("username",profile.optString("phone",key)).trim().replace("@","").toLowerCase(java.util.Locale.US);
+                        if(username.equals(stored) || username.equals(key.toLowerCase(java.util.Locale.US))){callback.done(profile.toString());return;}
+                    }
+                    callback.done("null");
+                } catch(Exception e){callback.done("null");}
+            }});
+        }});
+    }
+
     private void openUserConversation(final String username,final String display) {
         if(username.equals(currentPhone)){Toast.makeText(act,"هذا حسابك أنت",Toast.LENGTH_SHORT).show();return;}
         final String left=currentPhone.compareTo(username)<0?currentPhone:username;
         final String right=currentPhone.compareTo(username)<0?username:currentPhone;
         final String chatId="dm3_"+java.util.UUID.nameUUIDFromBytes(("nexo:"+left+":"+right).getBytes(java.nio.charset.Charset.forName("UTF-8"))).toString().replace("-","");
-        dbGet("users/"+enc(username),new Callback(){@Override public void done(String profile){
-            if(profile==null||"null".equals(profile)){Toast.makeText(act,"هذا المستخدم غير موجود",Toast.LENGTH_SHORT).show();return;}
+        findUserProfile(username,new Callback(){@Override public void done(String profile){
+            if(profile==null||"null".equals(profile)||isDbError(profile)){Toast.makeText(act,"لم نعثر على ملف @"+username+" في قاعدة المستخدمين",Toast.LENGTH_LONG).show();return;}
             dbGet("chats/"+chatId,new Callback(){@Override public void done(String existing){
                 try {
                     if(isDbError(existing)){Toast.makeText(act,"Firebase رفض قراءة المحادثات: "+existing,Toast.LENGTH_LONG).show();return;}
