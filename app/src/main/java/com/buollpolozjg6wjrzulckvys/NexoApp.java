@@ -744,6 +744,8 @@ public class NexoApp {
         } catch(Exception e) { Toast.makeText(act,"تعذر قراءة الصورة",Toast.LENGTH_SHORT).show(); }
     }
 
+    private int dp(float value) { return (int)(value * act.getResources().getDisplayMetrics().density + 0.5f); }
+
     private LinearLayout pageRoot(String title, String subtitle) {
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
