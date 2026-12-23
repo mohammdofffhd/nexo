@@ -28,6 +28,7 @@ import java.util.regex.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
+	private NexoApp nexoApp;
 	
 	@Override
 	protected void onCreate(Bundle _savedInstanceState) {
@@ -41,7 +42,14 @@ public class MainActivity extends Activity {
 	}
 	
 	private void initializeLogic() {
-		new NexoApp(this).build();
+		nexoApp = new NexoApp(this);
+		nexoApp.build();
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (resultCode == RESULT_OK && nexoApp != null) nexoApp.handleImagePicked(requestCode, data);
 	}
 	
 	
