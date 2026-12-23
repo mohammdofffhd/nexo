@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master, 'feature/username-auth-device-lock' ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,3 +46,14 @@ jobs:
         with:
           name: Nexo-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish build to GitHub Releases
+        if: github.ref == 'refs/heads/feature/username-auth-device-lock'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="nexo-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
+            --title "Nexo build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automatic development build from ${GITHUB_SHA}" \
+            --prerelease
