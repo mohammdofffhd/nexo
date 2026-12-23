@@ -1555,6 +1555,24 @@ public class NexoApp {
         });
         root.addView(back);
         bNumbers.performClick();
+        dbGet("storeListings", new Callback() {
+            @Override public void done(String res) {
+                try {
+                    if (res == null || res.equals("null")) return;
+                    JSONObject all = new JSONObject(res); Iterator<String> it = all.keys();
+                    while (it.hasNext()) {
+                        JSONObject item = all.optJSONObject(it.next());
+                        if (item == null) continue;
+                        String seller = item.optString("seller", "");
+                        if (seller.equals(currentPhone)) continue;
+                        rows.add(item.optString("title", "منتج"));
+                        details.add(item.optString("description", "") + "\nالبائع: @" + seller + "\n" + item.optString("sellerName", ""));
+                        prices.add(item.optString("price", "غير محدد"));
+                    }
+                    ad.notifyDataSetChanged();
+                } catch (Exception ignored) { }
+            }
+        });
         act.setContentView(root);
     }
 
@@ -1567,20 +1585,19 @@ public class NexoApp {
         final EditText account = new EditText(act);
         account.setSingleLine(true);
         account.setInputType(InputType.TYPE_CLASS_PHONE);
-        account.setHint("رقم حساب البائع المسجل في Nexo");
+        account.setHint("اسم مستخدم البائع في Nexo");
         account.setTextColor(COLOR_TEXT);
         account.setHintTextColor(COLOR_SUB);
         account.setPadding(22, 14, 22, 14);
         new AlertDialog.Builder(act)
                 .setTitle("حساب البائع على Nexo")
-                .setMessage("أدخل رقم الهاتف الذي يستخدمه البائع لتسجيل الدخول إلى Nexo. ستُفتح محادثة داخل التطبيق، وليس واتساب.")
+                .setMessage("أدخل اسم مستخدم البائع في Nexo. ستُفتح محادثة داخل التطبيق.")
                 .setView(account)
                 .setPositiveButton("حفظ وفتح المحادثة", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
-                        String number = account.getText().toString().replace(" ", "").replace("-", "").trim();
-                        if (number.startsWith("00")) number = "+" + number.substring(2);
-                        if (number.length() < 8 || !number.matches("\\+?[0-9]+") || number.equals(currentPhone)) {
-                            Toast.makeText(act, "أدخل رقم حساب Nexo صحيحاً ومختلفاً عن رقمك", Toast.LENGTH_LONG).show();
+                        String number = account.getText().toString().trim().replace("@", "").toLowerCase(java.util.Locale.US);
+                        if (!number.matches("[a-z0-9_]{3,24}") || number.equals(currentPhone)) {
+                            Toast.makeText(act, "أدخل اسم مستخدم Nexo صحيحاً ومختلفاً عن حسابك", Toast.LENGTH_LONG).show();
                             return;
                         }
                         prefs.edit().putString("store_seller_nexo", number).apply();
