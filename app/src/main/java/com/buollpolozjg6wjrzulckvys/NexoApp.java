@@ -1916,7 +1916,7 @@ public class NexoApp {
     private boolean isDbError(String response) {
         if(response==null) return true;
         String value=response.toLowerCase(java.util.Locale.US);
-        return value.contains("\\"error\\"")||value.contains("permission denied")||value.contains("unauthorized")||value.contains("write_canceled");
+        return value.contains("error")||value.contains("permission denied")||value.contains("unauthorized")||value.contains("write_canceled");
     }
 
 
