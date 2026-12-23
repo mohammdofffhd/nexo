@@ -7,6 +7,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -31,6 +33,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.PopupMenu;
 import android.widget.ScrollView;
@@ -59,9 +62,11 @@ public class NexoApp {
     };
 
     // ألوان واتساب الداكن
-    private static final int COLOR_BG = 0xFF0B141A;
-    private static final int COLOR_BAR = 0xFF1F2C34;
-    private static final int COLOR_GREEN = 0xFF00A884;
+    private static final int COLOR_BG = 0xFF090711;
+    private static final int COLOR_BAR = 0xFF171326;
+    private static final int COLOR_GREEN = 0xFF9B4DFF;
+    private static final int COLOR_PURPLE_DARK = 0xFF5420A8;
+    private static final int COLOR_PURPLE_LIGHT = 0xFFC18AFF;
     private static final int COLOR_TEXT = 0xFFE9EDEF;
     private static final int COLOR_SUB = 0xFF8696A0;
 
@@ -71,11 +76,17 @@ public class NexoApp {
     private String currentPhone = "";
     private String currentName = "";
     private String currentStatus = "متاح";
+    private String currentBio = "";
+    private String currentAvatarBase64 = "";
+    private String currentWhatsapp = "";
+    private String currentTelegram = "";
     private String appName = "Nexo";
     private String pendingMediaChatId = null;
     private MediaRecorder voiceRecorder;
     private File voiceFile;
     private boolean recordingVoice = false;
+    private static final int PICK_PROFILE_IMAGE = 7101;
+    private String pendingProfileImageBase64 = "";
     private String activeVoiceChat = null;
 
     public NexoApp(Activity activity) {
@@ -114,9 +125,17 @@ public class NexoApp {
                         }
                         currentName = u.optString("name", phone);
                         currentStatus = u.optString("status", "متاح");
+                        currentBio = u.optString("bio", currentStatus);
+                        currentAvatarBase64 = u.optString("avatarBase64", "");
+                        currentWhatsapp = u.optString("whatsapp", "");
+                        currentTelegram = u.optString("telegram", "");
                     } else {
                         currentName = phone;
                         currentStatus = "متاح";
+                        currentBio = "";
+                        currentAvatarBase64 = "";
+                        currentWhatsapp = "";
+                        currentTelegram = "";
                     }
                 } catch (Exception e) {
                     currentName = phone;
@@ -607,46 +626,50 @@ public class NexoApp {
 
     private void showProfileScreen() {
         LinearLayout root = pageRoot("ملفي الشخصي", "حسابك على Nexo");
-        TextView avatar = new TextView(act);
-        avatar.setText(currentName == null || currentName.isEmpty() ? "N" : currentName.substring(0, 1).toUpperCase());
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setTextColor(Color.WHITE);
-        avatar.setTextSize(38);
-        avatar.setTypeface(null, Typeface.BOLD);
-        avatar.setBackground(roundBg(0xFF176B60, 100));
-        LinearLayout.LayoutParams avatarLp = new LinearLayout.LayoutParams(104, 104);
-        avatarLp.gravity = Gravity.CENTER_HORIZONTAL;
-        avatarLp.topMargin = 24;
-        root.addView(avatar, avatarLp);
-        TextView name = pageText(currentName);
-        name.setGravity(Gravity.CENTER);
-        name.setTextSize(21);
-        name.setTypeface(null, Typeface.BOLD);
-        root.addView(name);
-        TextView username = pageText("@" + currentPhone);
-        username.setGravity(Gravity.CENTER);
-        root.addView(username);
-        TextView status = pageText(currentStatus);
-        status.setGravity(Gravity.CENTER);
-        root.addView(status);
-        Button edit = pageButton("تعديل الملف الشخصي");
-        edit.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showEditProfileDialog(); }
-        });
-        root.addView(edit);
-        Button settings = pageButton("الإعدادات والخصوصية");
-        settings.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showSettingsScreen(); }
-        });
-        root.addView(settings);
-        Button store = pageButton("متجري وإعلاناتي");
-        store.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showMyStoreScreen(); } });
-        root.addView(store);
-        Button discover = pageButton("استكشاف المتجر");
-        discover.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showStoreScreen(); } });
-        root.addView(discover);
-        addBack(root);
-        act.setContentView(root);
+        LinearLayout hero = new LinearLayout(act);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(18, 20, 18, 20);
+        hero.setBackground(roundBg(COLOR_BAR, 24));
+        ImageView avatar = new ImageView(act);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatar.setBackground(roundBg(COLOR_PURPLE_DARK, 100));
+        avatar.setClipToOutline(true);
+        if (!currentAvatarBase64.isEmpty()) {
+            try { byte[] data=Base64.decode(currentAvatarBase64,Base64.DEFAULT); avatar.setImageBitmap(BitmapFactory.decodeByteArray(data,0,data.length)); }
+            catch(Exception ignored) { }
+        } else {
+            android.graphics.drawable.GradientDrawable bg=roundBg(COLOR_PURPLE_DARK,100);
+            avatar.setBackground(bg);
+        }
+        hero.addView(avatar,new LinearLayout.LayoutParams(112,112));
+        TextView name=pageText(currentName); name.setTextSize(22); name.setTypeface(null,Typeface.BOLD); name.setGravity(Gravity.CENTER); hero.addView(name);
+        TextView username=pageText("@"+currentPhone); username.setTextColor(COLOR_PURPLE_LIGHT); username.setGravity(Gravity.CENTER); hero.addView(username);
+        TextView bio=pageText(currentBio.isEmpty()?"أضف نبذة عنك":currentBio); bio.setGravity(Gravity.CENTER); hero.addView(bio);
+        root.addView(hero);
+        Button edit=pageButton("✎  تعديل الملف الشخصي"); edit.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showEditProfileDialog();}}); root.addView(edit);
+        Button myStore=pageButton("متجري الخاص  ·  @"+currentPhone); myStore.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showMyStoreScreen();}}); root.addView(myStore);
+        Button share=pageButton("مشاركة رابط متجري"); share.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){shareText("متجر @"+currentPhone+" على Nexo","nexo://store/"+currentPhone);}}); root.addView(share);
+        Button settings=pageButton("الإعدادات والخصوصية"); settings.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){showSettingsScreen();}}); root.addView(settings);
+        addBack(root); act.setContentView(root);
+    }
+
+    private void shareText(String title, String value) {
+        Intent send=new Intent(Intent.ACTION_SEND); send.setType("text/plain"); send.putExtra(Intent.EXTRA_SUBJECT,title); send.putExtra(Intent.EXTRA_TEXT,value);
+        act.startActivity(Intent.createChooser(send,"مشاركة"));
+    }
+
+    public void handleImagePicked(int requestCode, Intent data) {
+        if (requestCode != PICK_PROFILE_IMAGE || data == null || data.getData() == null) return;
+        try {
+            Bitmap bitmap=BitmapFactory.decodeStream(act.getContentResolver().openInputStream(data.getData()));
+            if(bitmap==null) return;
+            int w=bitmap.getWidth(),h=bitmap.getHeight(); float scale=Math.min(1f,512f/Math.max(w,h));
+            Bitmap small=Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true);
+            ByteArrayOutputStream out=new ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG,72,out);
+            pendingProfileImageBase64=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+            Toast.makeText(act,"تم اختيار الصورة، اضغط حفظ لإضافتها لملفك",Toast.LENGTH_SHORT).show();
+        } catch(Exception e) { Toast.makeText(act,"تعذر قراءة الصورة",Toast.LENGTH_SHORT).show(); }
     }
 
     private LinearLayout pageRoot(String title, String subtitle) {
@@ -966,48 +989,23 @@ public class NexoApp {
     }
 
     private void showEditProfileDialog() {
-        LinearLayout l = new LinearLayout(act);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(30, 30, 30, 30);
-        l.setBackgroundColor(COLOR_BAR);
-        final EditText eName = new EditText(act);
-        eName.setHint("الاسم");
-        eName.setText(currentName);
-        eName.setTextColor(COLOR_TEXT);
-        final EditText eStatus = new EditText(act);
-        eStatus.setHint("الحالة");
-        eStatus.setText(currentStatus);
-        eStatus.setTextColor(COLOR_TEXT);
-        l.addView(eName);
-        l.addView(eStatus);
-
-        new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(l)
-                .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        final String n = eName.getText().toString().trim();
-                        final String s = eStatus.getText().toString().trim();
-                        dbGet("users/" + enc(currentPhone), new Callback() {
-                            @Override public void done(String oldProfile) {
-                                try {
-                                    JSONObject profile = (oldProfile == null || oldProfile.equals("null")) ? new JSONObject() : new JSONObject(oldProfile);
-                                    profile.put("phone", currentPhone);
-                                    profile.put("name", n);
-                                    profile.put("status", s);
-                                    if (!profile.has("banned")) profile.put("banned", false);
-                                    dbPut("users/" + enc(currentPhone), profile.toString(), new Callback() {
-                            @Override public void done(String r) {
-                                        currentName = n;
-                                        currentStatus = s;
-                                        showWhatsAppHome();
-                                    }
-                                });
-                                } catch (Exception ex) {
-                                    Toast.makeText(act, "تعذر حفظ الملف الشخصي", Toast.LENGTH_SHORT).show();
-                                }
-                            }
-                        });
-                    }
-                }).show();
+        final LinearLayout form=new LinearLayout(act); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(24,16,24,12); form.setBackground(roundBg(COLOR_BAR,20));
+        final EditText name=new EditText(act); name.setSingleLine(true); name.setHint("الاسم الظاهر"); name.setText(currentName); name.setTextColor(COLOR_TEXT); form.addView(name);
+        final EditText bio=new EditText(act); bio.setHint("نبذة عنك"); bio.setText(currentBio); bio.setTextColor(COLOR_TEXT); form.addView(bio);
+        final EditText whatsapp=new EditText(act); whatsapp.setHint("رقم واتساب للتواصل (اختياري)"); whatsapp.setText(currentWhatsapp); whatsapp.setTextColor(COLOR_TEXT); whatsapp.setInputType(InputType.TYPE_CLASS_PHONE); form.addView(whatsapp);
+        final EditText telegram=new EditText(act); telegram.setHint("اسم مستخدم تيليجرام بدون @"); telegram.setText(currentTelegram); telegram.setTextColor(COLOR_TEXT); form.addView(telegram);
+        Button photo=pageButton("📷  اختيار صورة شخصية"); form.addView(photo);
+        photo.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){Intent pick=new Intent(Intent.ACTION_GET_CONTENT);pick.setType("image/*");act.startActivityForResult(pick,PICK_PROFILE_IMAGE);}});
+        new AlertDialog.Builder(act).setTitle("تعديل الملف الشخصي").setView(form)
+            .setNegativeButton("إلغاء",null).setPositiveButton("حفظ",new DialogInterface.OnClickListener(){@Override public void onClick(DialogInterface d,int w){
+                final String n=name.getText().toString().trim(), b=bio.getText().toString().trim(), wa=whatsapp.getText().toString().trim(), tg=telegram.getText().toString().trim();
+                if(n.isEmpty()){Toast.makeText(act,"اكتب اسمك",Toast.LENGTH_SHORT).show();return;}
+                dbGet("users/"+enc(currentPhone),new Callback(){@Override public void done(String old){
+                    try{JSONObject p=(old==null||"null".equals(old))?new JSONObject():new JSONObject(old);p.put("phone",currentPhone);p.put("name",n);p.put("status",b);p.put("bio",b);p.put("whatsapp",wa);p.put("telegram",tg);p.put("banned",p.optBoolean("banned",false));if(!pendingProfileImageBase64.isEmpty())p.put("avatarBase64",pendingProfileImageBase64);
+                        dbPut("users/"+enc(currentPhone),p.toString(),new Callback(){@Override public void done(String r){if(r==null||r.contains("error")){Toast.makeText(act,"تعذر حفظ الملف الشخصي",Toast.LENGTH_SHORT).show();return;}currentName=n;currentStatus=b;currentBio=b;currentWhatsapp=wa;currentTelegram=tg;if(!pendingProfileImageBase64.isEmpty())currentAvatarBase64=pendingProfileImageBase64;pendingProfileImageBase64="";showProfileScreen();}});
+                    }catch(Exception ex){Toast.makeText(act,"تعذر حفظ البيانات",Toast.LENGTH_SHORT).show();}
+                }});
+            }}).show();
     }
 
     private void loadChats(final List<String> ids, final List<String> names, final ArrayAdapter<String> ad) {
