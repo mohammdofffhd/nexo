@@ -1228,7 +1228,7 @@ public class NexoApp {
                 line.setGravity(mine ? Gravity.RIGHT : Gravity.LEFT);
                 line.setPadding(dp(8), dp(4), dp(8), dp(4));
                 TextView tv = new TextView(act);
-                tv.setText(row.startsWith("VOICE:") ? "🎙️ رسالة صوتية — اضغط للتشغيل" : row);
+                tv.setText(row.startsWith("VOICE:") ? "🎙️ رسالة صوتية — اضغط للتشغيل" : row.startsWith("MEDIA:") ? "📎 صورة أو فيديو — اضغط للعرض" : row);
                 tv.setTextColor(COLOR_TEXT); tv.setTextSize(16);
                 tv.setPadding(dp(14),dp(11),dp(14),dp(11));
                 tv.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.82f));
@@ -1272,8 +1272,10 @@ public class NexoApp {
 
         lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                if (position >= 0 && position < msgs.size() && msgs.get(position).startsWith("VOICE:")) {
-                    playVoiceMessage(msgs.get(position).substring(6));
+                if (position >= 0 && position < msgs.size()) {
+                    String selected=msgs.get(position);
+                    if(selected.startsWith("VOICE:")) playVoiceMessage(selected.substring(6));
+                    else if(selected.startsWith("MEDIA:")) showChatMedia(selected.substring(6));
                 }
             }
         });
@@ -1589,6 +1591,8 @@ public class NexoApp {
         });
     }
 
+    private void showChatMedia(String payload){try{int split=payload.indexOf(":");if(split<0)return;String mime=payload.substring(0,split);String encoded=payload.substring(split+1);byte[] data=Base64.decode(encoded,Base64.DEFAULT);if(mime.startsWith("image/")){Bitmap bitmap=BitmapFactory.decodeByteArray(data,0,data.length);if(bitmap==null)return;ImageView image=new ImageView(act);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageBitmap(bitmap);new AlertDialog.Builder(act).setView(image).setPositiveButton("إغلاق",null).show();}else if(mime.startsWith("video/")){File file=new File(act.getCacheDir(),"nexo_chat_"+System.currentTimeMillis()+".mp4");FileOutputStream out=new FileOutputStream(file);out.write(data);out.close();android.widget.VideoView player=new android.widget.VideoView(act);player.setVideoPath(file.getAbsolutePath());new AlertDialog.Builder(act).setView(player).setPositiveButton("إغلاق",null).show();player.start();}else Toast.makeText(act,"هذا المرفق محفوظ داخل الرسالة",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(act,"تعذر عرض المرفق",Toast.LENGTH_SHORT).show();}}
+
     private void loadMessages(final String chatId, final List<String> msgs, final ArrayAdapter<String> ad) {
         checkChatMembership(chatId, new Callback() {
             @Override public void done(String allowed) {
@@ -1608,6 +1612,7 @@ public class NexoApp {
                         while (it.hasNext()) {
                             JSONObject m = o.getJSONObject(it.next());
                             if (m.has("voiceBase64")) msgs.add("VOICE:" + m.optString("voiceBase64"));
+                            else if(m.has("mediaBase64")) msgs.add("MEDIA:"+m.optString("mediaMime","application/octet-stream")+":"+m.optString("mediaBase64"));
                             else msgs.add(m.optString("sender") + ": " + m.optString("text"));
                         }
                     }
