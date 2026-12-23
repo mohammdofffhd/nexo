@@ -461,6 +461,7 @@ public class NexoApp {
         pm.getMenu().add(1, 6, 6, "أرشفة الدردشات");
         pm.getMenu().add(1, 7, 7, "إنشاء ملصقات");
         pm.getMenu().add(1, 8, 8, "تسجيل خروج");
+        pm.getMenu().add(1, 9, 9, "تغيير كلمة المرور");
         pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(android.view.MenuItem item) {
                 switch (item.getItemId()) {
@@ -472,6 +473,7 @@ public class NexoApp {
                     case 6: showArchiveListScreen(); return true;
                     case 7: showStickerScreen(); return true;
                     case 8: clearSession(); showLoginScreen(); return true;
+                    case 9: showChangePasswordDialog(); return true;
                 }
                 return false;
             }
@@ -649,6 +651,59 @@ public class NexoApp {
                 act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + wa)));
             } catch (Exception ex) {}
         }
+    }
+
+    private void showChangePasswordDialog() {
+        final EditText password = new EditText(act);
+        password.setHint("كلمة المرور الجديدة (8 أحرف أو أرقام على الأقل)");
+        password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(act)
+                .setTitle("تغيير كلمة المرور")
+                .setView(password)
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("حفظ", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        final String next = password.getText().toString();
+                        if (next.length() < 8) {
+                            Toast.makeText(act, "كلمة المرور يجب أن تكون 8 أحرف أو أرقام على الأقل", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        final String token = prefs.getString("idToken", "");
+                        if (token.isEmpty()) {
+                            Toast.makeText(act, "انتهت الجلسة، سجّل الدخول مجددًا", Toast.LENGTH_LONG).show();
+                            clearSession();
+                            showLoginScreen();
+                            return;
+                        }
+                        Toast.makeText(act, "جارٍ تحديث كلمة المرور...", Toast.LENGTH_SHORT).show();
+                        new Thread(new Runnable() {
+                            @Override public void run() {
+                                final String response = authRequest("accounts:update",
+                                        "{\\"idToken\\":\\"" + jsonEscape(token) + "\\",\\"password\\":\\"" + jsonEscape(next) + "\\",\\"returnSecureToken\\":true}");
+                                ui.post(new Runnable() {
+                                    @Override public void run() {
+                                        try {
+                                            JSONObject result = new JSONObject(response == null ? "{}" : response);
+                                            if (result.has("error")) {
+                                                String code = result.getJSONObject("error").optString("message", "UPDATE_FAILED");
+                                                Toast.makeText(act, authMessage(code), Toast.LENGTH_LONG).show();
+                                                return;
+                                            }
+                                            prefs.edit()
+                                                    .putString("idToken", result.optString("idToken", token))
+                                                    .putString("refreshToken", result.optString("refreshToken", prefs.getString("refreshToken", "")))
+                                                    .apply();
+                                            Toast.makeText(act, "تم تغيير كلمة المرور بنجاح", Toast.LENGTH_LONG).show();
+                                        } catch (Exception e) {
+                                            Toast.makeText(act, "تعذر تحديث كلمة المرور", Toast.LENGTH_LONG).show();
+                                        }
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                }).show();
     }
 
     private void showEditProfileDialog() {
