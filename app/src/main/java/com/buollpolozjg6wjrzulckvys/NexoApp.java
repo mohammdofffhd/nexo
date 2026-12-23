@@ -245,190 +245,341 @@ public class NexoApp {
     }
 
     // ================= الواجهة الرئيسية مثل واتساب =================
+    // واجهة Nexo الرئيسية: شريط واحد، محتوى واضح، وتنقل سفلي ثابت.
     private void showWhatsAppHome() {
-        LinearLayout root = new LinearLayout(act);
+        final LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(COLOR_BG);
 
-        // الشريط العلوي
         LinearLayout top = new LinearLayout(act);
-        top.setBackgroundColor(COLOR_BAR);
-        top.setPadding(30, 25, 30, 25);
         top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(22, 14, 18, 14);
+        top.setBackgroundColor(COLOR_BAR);
+        TextView title = new TextView(act);
+        title.setText("Nexo");
+        title.setTextColor(COLOR_TEXT);
+        title.setTextSize(25);
+        title.setTypeface(null, Typeface.BOLD);
+        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView tvTitle = new TextView(act);
-        tvTitle.setText(appName);
-        tvTitle.setTextColor(COLOR_TEXT);
-        tvTitle.setTextSize(24);
-        tvTitle.setTypeface(null, Typeface.BOLD);
-        tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        top.addView(tvTitle);
+        TextView market = new TextView(act);
+        market.setText("المتجر");
+        market.setTextColor(COLOR_GREEN);
+        market.setTextSize(14);
+        market.setPadding(14, 10, 14, 10);
+        market.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showStoreScreen(); }
+        });
+        top.addView(market);
 
-        Button bMenu = new Button(act);
-        bMenu.setText("⋮");
-        bMenu.setTextColor(COLOR_TEXT);
-        bMenu.setTextSize(22);
-        bMenu.setBackgroundColor(Color.TRANSPARENT);
-        bMenu.setOnClickListener(new View.OnClickListener() {
+        TextView menu = new TextView(act);
+        menu.setText("⋮");
+        menu.setTextColor(COLOR_TEXT);
+        menu.setTextSize(25);
+        menu.setPadding(14, 4, 4, 4);
+        menu.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMainMenu(v); }
         });
-        top.addView(bMenu);
+        top.addView(menu);
         root.addView(top);
 
-        // مربع البحث
-        TextView search = new TextView(act);
-        search.setText("🔍  بحث...");
-        search.setTextColor(COLOR_SUB);
-        search.setBackground(roundBg(COLOR_BAR, 60));
-        search.setPadding(30, 20, 30, 20);
-        LinearLayout.LayoutParams lpSearch = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpSearch.setMargins(25, 20, 25, 20);
-        search.setLayoutParams(lpSearch);
-        root.addView(search);
+        TextView section = new TextView(act);
+        section.setText("الدردشات");
+        section.setTextColor(COLOR_TEXT);
+        section.setTextSize(21);
+        section.setTypeface(null, Typeface.BOLD);
+        section.setPadding(22, 22, 22, 8);
+        root.addView(section);
 
-        // الأزرار الدائرية (الكل، غير مقروءة، المفضلة، المجموعات، +)
-        LinearLayout filters = new LinearLayout(act);
-        filters.setOrientation(LinearLayout.HORIZONTAL);
-        filters.setPadding(20, 10, 20, 20);
-        String[] chips = {"الكل", "غير مقروءة", "المفضلة", "المجموعات", "+"};
-        for (int i = 0; i < chips.length; i++) {
-            TextView chip = new TextView(act);
-            chip.setText(chips[i]);
-            chip.setTextColor(i == 0 ? COLOR_GREEN : COLOR_TEXT);
-            chip.setPadding(25, 12, 25, 12);
-            chip.setBackground(roundBg(i == 0 ? 0xFF103629 : COLOR_BAR, 60));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(6, 0, 6, 0);
-            chip.setLayoutParams(lp);
-            if (i == 4) {
-                chip.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { showCreateMenuDialog(); }
-                });
-            }
-            filters.addView(chip);
-        }
-        root.addView(filters);
+        EditText search = new EditText(act);
+        search.setSingleLine(true);
+        search.setTextColor(COLOR_TEXT);
+        search.setHintTextColor(COLOR_SUB);
+        search.setHint("ابحث عن محادثة أو شخص");
+        search.setCompoundDrawablePadding(10);
+        search.setPadding(18, 8, 18, 8);
+        search.setBackground(roundBg(COLOR_BAR, 28));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
+        searchLp.setMargins(18, 4, 18, 12);
+        root.addView(search, searchLp);
 
-        // قائمة المحادثات
+        TextView storiesTitle = new TextView(act);
+        storiesTitle.setText("الحالات");
+        storiesTitle.setTextColor(COLOR_TEXT);
+        storiesTitle.setTextSize(16);
+        storiesTitle.setTypeface(null, Typeface.BOLD);
+        storiesTitle.setPadding(22, 6, 22, 8);
+        root.addView(storiesTitle);
+
+        LinearLayout stories = new LinearLayout(act);
+        stories.setOrientation(LinearLayout.HORIZONTAL);
+        stories.setPadding(14, 4, 14, 12);
+        TextView addStory = new TextView(act);
+        addStory.setText("＋\nحالتي");
+        addStory.setGravity(Gravity.CENTER);
+        addStory.setTextColor(COLOR_GREEN);
+        addStory.setTextSize(13);
+        addStory.setBackground(roundBg(COLOR_BAR, 18));
+        stories.addView(addStory, new LinearLayout.LayoutParams(78, 78));
+        addStory.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showUpdatesScreen(); }
+        });
+        TextView hintStory = new TextView(act);
+        hintStory.setText("شارك صورة أو نصًا مع جهات اتصالك");
+        hintStory.setTextColor(COLOR_SUB);
+        hintStory.setTextSize(12);
+        hintStory.setGravity(Gravity.CENTER_VERTICAL);
+        hintStory.setPadding(14, 0, 8, 0);
+        stories.addView(hintStory, new LinearLayout.LayoutParams(-2, 78));
+        root.addView(stories);
+
+        View line = new View(act);
+        line.setBackgroundColor(0xFF26343D);
+        root.addView(line, new LinearLayout.LayoutParams(-1, 1));
+
         final ListView lv = new ListView(act);
         lv.setBackgroundColor(COLOR_BG);
         lv.setDivider(null);
         lv.setDividerHeight(0);
-
         final List<String> ids = new ArrayList<>();
         final List<String> names = new ArrayList<>();
-        final ArrayAdapter<String> ad = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, names) {
-            @Override public View getView(int pos, View convertView, ViewGroup parent) {
+        final ArrayAdapter<String> adapter = new ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, names) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
                 LinearLayout row = new LinearLayout(act);
                 row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setPadding(25, 25, 25, 25);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setBackgroundColor(COLOR_BG);
-
+                row.setPadding(18, 13, 18, 13);
                 TextView avatar = new TextView(act);
-                avatar.setText(names.get(pos).substring(0, 1));
+                String n = names.get(position);
+                avatar.setText(n.isEmpty() ? "N" : n.substring(0, 1).toUpperCase());
                 avatar.setTextColor(Color.WHITE);
                 avatar.setTextSize(20);
+                avatar.setTypeface(null, Typeface.BOLD);
                 avatar.setGravity(Gravity.CENTER);
-                avatar.setBackground(roundBg(COLOR_GREEN, 100));
-                avatar.setLayoutParams(new LinearLayout.LayoutParams(120, 120));
-                row.addView(avatar);
-
-                LinearLayout col = new LinearLayout(act);
-                col.setOrientation(LinearLayout.VERTICAL);
-                col.setPadding(25, 0, 0, 0);
-                col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-                TextView title = new TextView(act);
-                title.setText(names.get(pos));
-                title.setTextColor(COLOR_TEXT);
-                title.setTextSize(18);
-                title.setTypeface(null, Typeface.BOLD);
-                col.addView(title);
-
-                TextView sub = new TextView(act);
-                sub.setText("اضغط لفتح المحادثة");
-                sub.setTextColor(COLOR_SUB);
-                sub.setTextSize(14);
-                col.addView(sub);
-
-                row.addView(col);
-
+                avatar.setBackground(roundBg(0xFF176B60, 100));
+                row.addView(avatar, new LinearLayout.LayoutParams(54, 54));
+                LinearLayout details = new LinearLayout(act);
+                details.setOrientation(LinearLayout.VERTICAL);
+                details.setPadding(14, 0, 0, 0);
+                details.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+                TextView name = new TextView(act);
+                name.setText(n);
+                name.setTextColor(COLOR_TEXT);
+                name.setTextSize(16);
+                name.setTypeface(null, Typeface.BOLD);
+                details.addView(name);
+                TextView preview = new TextView(act);
+                preview.setText("اضغط لفتح المحادثة");
+                preview.setTextColor(COLOR_SUB);
+                preview.setTextSize(13);
+                details.addView(preview);
+                row.addView(details);
                 TextView time = new TextView(act);
-                time.setText("8:27 ص");
+                time.setText(" ");
                 time.setTextColor(COLOR_SUB);
-                time.setTextSize(12);
                 row.addView(time);
-
                 return row;
             }
         };
-        lv.setAdapter(ad);
-        root.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
-        loadChats(ids, names, ad);
-
+        lv.setAdapter(adapter);
+        root.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
+        loadChats(ids, names, adapter);
         lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                showChatRoom(ids.get(pos), names.get(pos));
+            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long rowId) {
+                if (pos >= 0 && pos < ids.size()) showChatRoom(ids.get(pos), names.get(pos));
             }
         });
-
         lv.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
-            @Override public boolean onItemLongClick(AdapterView<?> p, View v, final int pos, long id) {
+            @Override public boolean onItemLongClick(AdapterView<?> p, View v, final int pos, long rowId) {
+                if (pos < 0 || pos >= ids.size()) return true;
                 final String chatId = ids.get(pos);
-                new AlertDialog.Builder(act)
-                        .setTitle("خيارات المحادثة")
-                        .setItems(new String[]{"قفل المحادثة", "أرشفة المحادثة"}, new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface d, int w) {
-                                if (w == 0) {
-                                    promptLockChat(chatId);
-                                } else {
-                                    dbPut("archived/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
-                                        @Override public void done(String r) { showWhatsAppHome(); }
-                                    });
-                                }
-                            }
-                        }).show();
+                new AlertDialog.Builder(act).setTitle("خيارات المحادثة")
+                    .setItems(new String[]{"قفل المحادثة", "أرشفة المحادثة"}, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int which) {
+                            if (which == 0) promptLockChat(chatId);
+                            else dbPut("archived/" + chatId + "/" + enc(currentPhone), "true", new Callback() {
+                                @Override public void done(String r) { showWhatsAppHome(); }
+                            });
+                        }
+                    }).show();
                 return true;
             }
         });
 
-        // الشريط السفلي (5 أقسام مثل واتساب)
-        LinearLayout bottomBar = new LinearLayout(act);
-        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
-        bottomBar.setBackgroundColor(COLOR_BAR);
-        bottomBar.setPadding(10, 15, 10, 15);
-
-        String[] tabs = {"الدردشات", "التحديثات", "المجتمعات", "المكالمات", "أنت"};
-        for (int i = 0; i < tabs.length; i++) {
-            final int idx = i;
-            TextView tab = new TextView(act);
-            tab.setText(tabs[i]);
-            tab.setGravity(Gravity.CENTER);
-            tab.setTextSize(13);
-            tab.setTextColor(i == 0 ? COLOR_TEXT : COLOR_SUB);
-            tab.setPadding(10, 15, 10, 15);
-            if (i == 0) {
-                tab.setBackground(roundBg(0xFF103629, 50));
-            }
-            tab.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            tab.setOnClickListener(new View.OnClickListener() {
+        LinearLayout nav = new LinearLayout(act);
+        nav.setGravity(Gravity.CENTER);
+        nav.setBackgroundColor(COLOR_BAR);
+        String[] labels = {"الدردشات", "الحالات", "المجتمعات", "المكالمات", "ملفي"};
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView item = new TextView(act);
+            item.setText(labels[i]);
+            item.setTextSize(11);
+            item.setGravity(Gravity.CENTER);
+            item.setTextColor(i == 0 ? COLOR_GREEN : COLOR_SUB);
+            item.setPadding(2, 14, 2, 14);
+            nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+            item.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    if (idx == 1) showStickerScreen();
-                    else if (idx == 2) showChatsListDialog();
-                    else if (idx == 3) showSupportScreen();
-                    else if (idx == 4) showEditProfileDialog();
-                    else showWhatsAppHome();
+                    if (index == 0) showWhatsAppHome();
+                    else if (index == 1) showUpdatesScreen();
+                    else if (index == 2) showCommunitiesScreen();
+                    else if (index == 3) showCallsScreen();
+                    else showProfileScreen();
                 }
             });
-            bottomBar.addView(tab);
         }
-        root.addView(bottomBar);
-
+        root.addView(nav);
         act.setContentView(root);
+    }
+
+    private void showUpdatesScreen() {
+        LinearLayout root = pageRoot("الحالات", "شارك تحديثًا يختفي بعد 24 ساعة");
+        Button create = pageButton("＋  إضافة حالة نصية");
+        create.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final EditText text = new EditText(act);
+                text.setHint("بماذا تفكر؟");
+                new AlertDialog.Builder(act).setTitle("حالة جديدة").setView(text)
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("نشر", new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) {
+                            String value = text.getText().toString().trim();
+                            if (value.isEmpty()) return;
+                            try {
+                                JSONObject status = new JSONObject();
+                                status.put("owner", currentPhone);
+                                status.put("name", currentName);
+                                status.put("text", value);
+                                status.put("createdAt", System.currentTimeMillis());
+                                dbPost("statuses", status.toString(), new Callback() {
+                                    @Override public void done(String r) {
+                                        Toast.makeText(act, r == null ? "تعذر نشر الحالة" : "تم نشر الحالة", Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                            } catch (Exception ignored) { }
+                        }
+                    }).show();
+            }
+        });
+        root.addView(create);
+        TextView empty = pageText("الحالات المنشورة ستظهر هنا.");
+        root.addView(empty);
+        addBack(root);
+        act.setContentView(root);
+    }
+
+    private void showCommunitiesScreen() {
+        LinearLayout root = pageRoot("المجتمعات", "مساحات تجمع المجموعات والقنوات");
+        Button group = pageButton("＋  إنشاء مجموعة");
+        group.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { promptCreateChat("group"); }
+        });
+        root.addView(group);
+        Button channel = pageButton("＋  إنشاء قناة");
+        channel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { promptCreateChat("channel"); }
+        });
+        root.addView(channel);
+        TextView info = pageText("ستظهر مجموعاتك وقنواتك هنا عند ربط عرضها.");
+        root.addView(info);
+        addBack(root);
+        act.setContentView(root);
+    }
+
+    private void showCallsScreen() {
+        LinearLayout root = pageRoot("المكالمات", "سجل المكالمات");
+        TextView info = pageText("لا توجد مكالمات بعد. الاتصال الصوتي والمرئي الحقيقي يحتاج خدمة WebRTC وإعداد خادم إشارات؛ لم أضع أزرار اتصال وهمية.");
+        root.addView(info);
+        addBack(root);
+        act.setContentView(root);
+    }
+
+    private void showProfileScreen() {
+        LinearLayout root = pageRoot("ملفي الشخصي", "حسابك على Nexo");
+        TextView avatar = new TextView(act);
+        avatar.setText(currentName == null || currentName.isEmpty() ? "N" : currentName.substring(0, 1).toUpperCase());
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setTextColor(Color.WHITE);
+        avatar.setTextSize(38);
+        avatar.setTypeface(null, Typeface.BOLD);
+        avatar.setBackground(roundBg(0xFF176B60, 100));
+        LinearLayout.LayoutParams avatarLp = new LinearLayout.LayoutParams(104, 104);
+        avatarLp.gravity = Gravity.CENTER_HORIZONTAL;
+        avatarLp.topMargin = 24;
+        root.addView(avatar, avatarLp);
+        TextView name = pageText(currentName);
+        name.setGravity(Gravity.CENTER);
+        name.setTextSize(21);
+        name.setTypeface(null, Typeface.BOLD);
+        root.addView(name);
+        TextView username = pageText("@" + currentPhone);
+        username.setGravity(Gravity.CENTER);
+        root.addView(username);
+        TextView status = pageText(currentStatus);
+        status.setGravity(Gravity.CENTER);
+        root.addView(status);
+        Button edit = pageButton("تعديل الملف الشخصي");
+        edit.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showEditProfileDialog(); }
+        });
+        root.addView(edit);
+        Button settings = pageButton("الإعدادات والخصوصية");
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSettingsScreen(); }
+        });
+        root.addView(settings);
+        Button store = pageButton("المتجر");
+        store.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showStoreScreen(); }
+        });
+        root.addView(store);
+        addBack(root);
+        act.setContentView(root);
+    }
+
+    private LinearLayout pageRoot(String title, String subtitle) {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(20, 18, 20, 18);
+        root.setBackgroundColor(COLOR_BG);
+        TextView heading = pageText(title);
+        heading.setTextSize(23);
+        heading.setTypeface(null, Typeface.BOLD);
+        root.addView(heading);
+        TextView sub = pageText(subtitle);
+        sub.setPadding(0, 5, 0, 18);
+        root.addView(sub);
+        return root;
+    }
+
+    private TextView pageText(String value) {
+        TextView tv = new TextView(act);
+        tv.setText(value);
+        tv.setTextColor(COLOR_TEXT);
+        tv.setTextSize(15);
+        tv.setPadding(10, 12, 10, 12);
+        return tv;
+    }
+
+    private Button pageButton(String value) {
+        Button b = new Button(act);
+        b.setText(value);
+        b.setTextColor(COLOR_TEXT);
+        b.setAllCaps(false);
+        b.setBackground(roundBg(COLOR_BAR, 18));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 7, 0, 7);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void addBack(LinearLayout root) {
+        Button back = pageButton("رجوع");
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showWhatsAppHome(); }
+        });
+        root.addView(back);
     }
 
     private void showChatsListDialog() {
@@ -459,7 +610,6 @@ public class NexoApp {
         pm.getMenu().add(1, 4, 4, "نسخ احتياطية");
         pm.getMenu().add(1, 5, 5, "قفل الدردشات");
         pm.getMenu().add(1, 6, 6, "أرشفة الدردشات");
-        pm.getMenu().add(1, 7, 7, "إنشاء ملصقات");
         pm.getMenu().add(1, 8, 8, "تسجيل خروج");
         pm.getMenu().add(1, 9, 9, "تغيير كلمة المرور");
         pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
@@ -471,7 +621,6 @@ public class NexoApp {
                     case 4: showBackupScreen(); return true;
                     case 5: showLockListScreen(); return true;
                     case 6: showArchiveListScreen(); return true;
-                    case 7: showStickerScreen(); return true;
                     case 8: clearSession(); showLoginScreen(); return true;
                     case 9: showChangePasswordDialog(); return true;
                 }
