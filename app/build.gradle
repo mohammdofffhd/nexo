@@ -11,7 +11,7 @@ android {
 		applicationId "com.buollpolozjg6wjrzulckvys"
 		minSdkVersion 21
 		targetSdkVersion 28
-		versionCode 1
+		versionCode project.hasProperty("NEXO_VERSION_CODE") ? project.property("NEXO_VERSION_CODE").toInteger() : 1
 		versionName "1.0"
 	}
 	
