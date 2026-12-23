@@ -20,7 +20,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
       - name: Install Android 28 SDK
         run: |
           sdkmanager "platforms;android-28" "build-tools;28.0.3"
