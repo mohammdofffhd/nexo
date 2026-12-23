@@ -1122,7 +1122,22 @@ public class NexoApp {
     private void checkChatMembership(final String chatId, final Callback cb) {
         dbGet("members/" + chatId + "/" + enc(currentPhone), new Callback() {
             @Override public void done(String res) {
-                cb.done(Boolean.toString("true".equalsIgnoreCase(res == null ? "" : res.trim())));
+                if ("true".equalsIgnoreCase(res == null ? "" : res.trim())) {
+                    cb.done("true");
+                    return;
+                }
+                dbGet("chats/" + chatId, new Callback() {
+                    @Override public void done(String raw) {
+                        try {
+                            JSONObject chat = new JSONObject(raw == null || "null".equals(raw) ? "{}" : raw);
+                            String a = chat.optString("userA", "");
+                            String b = chat.optString("userB", "");
+                            boolean allowed = "private".equals(chat.optString("type"))
+                                    && (currentPhone.equals(a) || currentPhone.equals(b));
+                            cb.done(Boolean.toString(allowed));
+                        } catch (Exception e) { cb.done("false"); }
+                    }
+                });
             }
         });
     }
@@ -1159,24 +1174,29 @@ public class NexoApp {
 
     private void promptPrivateChat() {
         final EditText e = new EditText(act);
-        e.setHint("رقم الطرف الآخر (+963...)");
-        e.setInputType(InputType.TYPE_CLASS_PHONE);
+        e.setSingleLine(true);
+        e.setHint("اسم المستخدم للطرف الآخر");
+        e.setInputType(InputType.TYPE_CLASS_TEXT);
         new AlertDialog.Builder(act).setTitle("محادثة خاصة").setView(e)
                 .setPositiveButton("بدء", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        final String other = e.getText().toString().trim().replace(" ", "").replace("-", "");
-                        if (other.isEmpty()) return;
-                        final String id = "p_" + (currentPhone.compareTo(other) < 0 ? currentPhone + "_" + other : other + "_" + currentPhone);
-                        String json = "{\"type\":\"private\",\"title\":\"محادثة مع " + other + "\",\"createdBy\":\"" + currentPhone + "\",\"createdAt\":" + System.currentTimeMillis() + "}";
-                        dbPut("chats/" + id, json, new Callback() {
-                            @Override public void done(String r) {
-                                dbPut("members/" + id + "/" + enc(currentPhone), "true", new Callback() {
-                                    @Override public void done(String mine) {
-                                        dbPut("members/" + id + "/" + enc(other), "true", new Callback() {
-                                            @Override public void done(String theirs) { showChatRoom(id, "محادثة خاصة"); }
-                                        });
+                        final String other = e.getText().toString().trim().replace("@", "").toLowerCase(java.util.Locale.US);
+                        if (!other.matches("[a-z0-9_]{3,24}")) {
+                            Toast.makeText(act, "اكتب اسم مستخدم صحيحًا", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        dbGet("users/" + enc(other), new Callback() {
+                            @Override public void done(String profile) {
+                                try {
+                                    if (profile == null || "null".equals(profile)) {
+                                        Toast.makeText(act, "هذا المستخدم غير موجود", Toast.LENGTH_SHORT).show();
+                                        return;
                                     }
-                                });
+                                    JSONObject user = new JSONObject(profile);
+                                    openUserConversation(other, user.optString("name", other));
+                                } catch (Exception ex) {
+                                    Toast.makeText(act, "تعذر قراءة بيانات المستخدم", Toast.LENGTH_SHORT).show();
+                                }
                             }
                         });
                     }
@@ -1712,14 +1732,34 @@ public class NexoApp {
         dbGet("users/"+enc(username),new Callback(){@Override public void done(String profile){
             if(profile==null||"null".equals(profile)){Toast.makeText(act,"هذا المستخدم غير موجود",Toast.LENGTH_SHORT).show();return;}
             dbGet("chats/"+chatId,new Callback(){@Override public void done(String existing){
-                if(existing==null||"null".equals(existing)){
-                    try{JSONObject chat=new JSONObject();chat.put("type","private");chat.put("title",display);chat.put("createdBy",currentPhone);chat.put("userA",left);chat.put("userB",right);chat.put("createdAt",System.currentTimeMillis());
-                        dbPut("chats/"+chatId,chat.toString(),new Callback(){@Override public void done(String saved){
-                            if(saved==null||saved.contains("error")){Toast.makeText(act,"تعذر إنشاء المحادثة: "+saved,Toast.LENGTH_LONG).show();return;}
-                            addChatMembersAndOpen(chatId,username,display);
-                        }});
-                    }catch(Exception e){Toast.makeText(act,"تعذر تجهيز المحادثة",Toast.LENGTH_SHORT).show();}
-                }else addChatMembersAndOpen(chatId,username,display);
+                try {
+                    JSONObject chat;
+                    if(existing==null||"null".equals(existing)) {
+                        chat=new JSONObject();
+                        chat.put("type","private");
+                        chat.put("title",display);
+                        chat.put("createdBy",currentPhone);
+                        chat.put("createdAt",System.currentTimeMillis());
+                    } else {
+                        chat=new JSONObject(existing);
+                        if(!"private".equals(chat.optString("type"))) {
+                            Toast.makeText(act,"معرّف المحادثة مستخدم لنوع آخر",Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                    }
+                    chat.put("userA",left);
+                    chat.put("userB",right);
+                    if(!chat.has("createdAt")) chat.put("createdAt",System.currentTimeMillis());
+                    dbPut("chats/"+chatId,chat.toString(),new Callback(){@Override public void done(String saved){
+                        if(saved==null||saved.toLowerCase(java.util.Locale.US).contains("error")) {
+                            Toast.makeText(act,"تعذر حفظ أطراف المحادثة: "+saved,Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        addChatMembersAndOpen(chatId,username,display);
+                    }});
+                } catch(Exception e) {
+                    Toast.makeText(act,"تعذر تجهيز المحادثة",Toast.LENGTH_SHORT).show();
+                }
             }});
         }});
     }
