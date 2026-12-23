@@ -1,0 +1,11 @@
+{
+  "rules": {
+    ".read": "auth != null",
+    ".write": "auth != null",
+    "users": {
+      "$username": {
+        ".validate": "newData.hasChildren(['uid', 'username']) && newData.child('uid').val() === auth.uid && newData.child('username').val() === $username"
+      }
+    }
+  }
+}
