@@ -1728,11 +1728,12 @@ public class NexoApp {
         if(username.equals(currentPhone)){Toast.makeText(act,"هذا حسابك أنت",Toast.LENGTH_SHORT).show();return;}
         final String left=currentPhone.compareTo(username)<0?currentPhone:username;
         final String right=currentPhone.compareTo(username)<0?username:currentPhone;
-        final String chatId="nexo_dm_v2_"+enc(left)+"_"+enc(right);
+        final String chatId="dm3_"+java.util.UUID.nameUUIDFromBytes(("nexo:"+left+":"+right).getBytes(java.nio.charset.Charset.forName("UTF-8"))).toString().replace("-","");
         dbGet("users/"+enc(username),new Callback(){@Override public void done(String profile){
             if(profile==null||"null".equals(profile)){Toast.makeText(act,"هذا المستخدم غير موجود",Toast.LENGTH_SHORT).show();return;}
             dbGet("chats/"+chatId,new Callback(){@Override public void done(String existing){
                 try {
+                    if(isDbError(existing)){Toast.makeText(act,"Firebase رفض قراءة المحادثات: "+existing,Toast.LENGTH_LONG).show();return;}
                     JSONObject chat;
                     if(existing==null||"null".equals(existing)) {
                         chat=new JSONObject();
@@ -1743,7 +1744,7 @@ public class NexoApp {
                     } else {
                         chat=new JSONObject(existing);
                         if(!"private".equals(chat.optString("type"))) {
-                            Toast.makeText(act,"معرّف المحادثة مستخدم لنوع آخر",Toast.LENGTH_LONG).show();
+                            Toast.makeText(act,"تعارض قديم في سجل المحادثة؛ حاول مرة أخرى بعد تحديث التطبيق",Toast.LENGTH_LONG).show();
                             return;
                         }
                     }
