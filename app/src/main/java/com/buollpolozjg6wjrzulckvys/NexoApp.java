@@ -2033,52 +2033,53 @@ public class NexoApp {
     }
 
     private String http(String method, String path, String body) {
-        String result = performDatabaseRequest(method,path,body,prefs.getString("idToken",""));
-        if (result != null && (result.toLowerCase().contains("unauthorized request") || result.toLowerCase().contains("invalid_token") || result.toLowerCase().contains("token expired"))) {
-            if (refreshFirebaseToken()) result = performDatabaseRequest(method,path,body,prefs.getString("idToken",""));
+        String token=prefs.getString("idToken","");
+        String result=performDatabaseRequest(method,path,body,token);
+        if (isAuthFailure(result)) {
+            if(refreshFirebaseToken()) result=performDatabaseRequest(method,path,body,prefs.getString("idToken",""));
         }
         return result;
     }
 
+    private boolean isAuthFailure(String response) {
+        if(response==null)return false;
+        String x=response.toLowerCase(java.util.Locale.US);
+        return x.contains("unauthorized")||x.contains("permission denied")||x.contains("invalid_token")||x.contains("token expired");
+    }
+
     private synchronized boolean refreshFirebaseToken() {
-        String refresh = prefs.getString("refreshToken","");
-        if (refresh.isEmpty()) return false;
+        String refresh=prefs.getString("refreshToken","");
+        if(refresh.isEmpty())return false;
         HttpURLConnection c=null;
         try {
             URL url=new URL("https://securetoken.googleapis.com/v1/token?key="+AUTH_API_KEY);
-            c=(HttpURLConnection)url.openConnection();
-            c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setDoOutput(true);
+            c=(HttpURLConnection)url.openConnection();c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setDoOutput(true);
             c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
             String form="grant_type=refresh_token&refresh_token="+URLEncoder.encode(refresh,"UTF-8");
             OutputStream os=c.getOutputStream();os.write(form.getBytes("UTF-8"));os.close();
             java.io.InputStream in=c.getResponseCode()<400?c.getInputStream():c.getErrorStream();
             BufferedReader br=new BufferedReader(new InputStreamReader(in));StringBuilder out=new StringBuilder();String line;
             while((line=br.readLine())!=null)out.append(line);br.close();
-            JSONObject data=new JSONObject(out.toString());
-            String token=data.optString("id_token","");
+            JSONObject data=new JSONObject(out.toString());String token=data.optString("id_token","");
             if(token.isEmpty())return false;
             prefs.edit().putString("idToken",token).putString("refreshToken",data.optString("refresh_token",refresh)).apply();
             return true;
-        } catch(Exception e){return false;}
-        finally{if(c!=null)c.disconnect();}
+        }catch(Exception e){return false;}finally{if(c!=null)c.disconnect();}
     }
 
     private String performDatabaseRequest(String method,String path,String body,String idToken) {
         HttpURLConnection c=null;
         try {
-            URL url=new URL(DB_URL+path+".json");
-            c=(HttpURLConnection)url.openConnection();
+            String endpoint=DB_URL+path+".json";
+            if(idToken!=null&&!idToken.isEmpty())endpoint+="?auth="+URLEncoder.encode(idToken,"UTF-8");
+            URL url=new URL(endpoint);c=(HttpURLConnection)url.openConnection();
             c.setRequestMethod(method);c.setConnectTimeout(15000);c.setReadTimeout(15000);
             c.setRequestProperty("Content-Type","application/json");
-            if(!idToken.isEmpty())c.setRequestProperty("Authorization","Bearer "+idToken);
             if(body!=null){c.setDoOutput(true);OutputStream os=c.getOutputStream();os.write(body.getBytes("UTF-8"));os.close();}
-            int code=c.getResponseCode();
-            java.io.InputStream input=code<400?c.getInputStream():c.getErrorStream();
+            int code=c.getResponseCode();java.io.InputStream input=code<400?c.getInputStream():c.getErrorStream();
             BufferedReader br=new BufferedReader(new InputStreamReader(input));StringBuilder out=new StringBuilder();String line;
-            while((line=br.readLine())!=null)out.append(line);br.close();
-            return out.toString();
-        } catch(Exception e){return null;}
-        finally{if(c!=null)c.disconnect();}
+            while((line=br.readLine())!=null)out.append(line);br.close();return out.toString();
+        }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
     }
 
     private static final String[][] NUMBERS = {
